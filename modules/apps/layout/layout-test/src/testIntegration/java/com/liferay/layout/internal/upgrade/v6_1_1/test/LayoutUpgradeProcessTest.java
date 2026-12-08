@@ -134,9 +134,14 @@ public class LayoutUpgradeProcessTest extends BaseCTUpgradeProcessTestCase {
 
 		_group = GroupTestUtil.addGroup();
 
-		_sites.updateLayoutSetPrototypesLinks(
-			_group, _layoutSetPrototype.getLayoutSetPrototypeId(),
-			_layoutSetPrototype.getLayoutSetPrototypeId(), true, true);
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.headless.admin.site.internal.util.LogUtil",
+				LoggerTestUtil.ERROR)) {
+
+			_sites.updateLayoutSetPrototypesLinks(
+				_group, _layoutSetPrototype.getLayoutSetPrototypeId(),
+				_layoutSetPrototype.getLayoutSetPrototypeId(), true, true);
+		}
 
 		_mergeLayoutSetPrototypeLayouts();
 	}
@@ -242,16 +247,21 @@ public class LayoutUpgradeProcessTest extends BaseCTUpgradeProcessTestCase {
 	}
 
 	@Test
-	@TestInfo("LPD-108617")
+	@TestInfo({"LPD-108617", "LPD-115729"})
 	public void testUpgradeWithPrivateLayoutSetPrototypeLink()
 		throws Exception {
 
 		Group group = GroupTestUtil.addGroup();
 
 		try {
-			_sites.updateLayoutSetPrototypesLinks(
-				group, 0, _layoutSetPrototype.getLayoutSetPrototypeId(), false,
-				true);
+			try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+					"com.liferay.headless.admin.site.internal.util.LogUtil",
+					LoggerTestUtil.ERROR)) {
+
+				_sites.updateLayoutSetPrototypesLinks(
+					group, 0, _layoutSetPrototype.getLayoutSetPrototypeId(),
+					false, true);
+			}
 
 			_mergeLayoutSetPrototypeLayouts();
 
@@ -506,14 +516,14 @@ public class LayoutUpgradeProcessTest extends BaseCTUpgradeProcessTestCase {
 			return;
 		}
 
-		Assert.assertEquals(
-			fragmentEntryLinks.toString(), 1, fragmentEntryLinks.size());
-
 		FragmentEntryLink fragmentEntryLink = fragmentEntryLinks.get(0);
 
 		_executeUpdate(
 			"update FragmentEntryLink set uuid_ = ? where plid = ?",
 			fragmentEntryLink.getUuid(), layout.getPlid());
+
+		Assert.assertEquals(
+			fragmentEntryLinks.toString(), 1, fragmentEntryLinks.size());
 	}
 
 	private void _executeUpdate(String sql, Object... parameters)

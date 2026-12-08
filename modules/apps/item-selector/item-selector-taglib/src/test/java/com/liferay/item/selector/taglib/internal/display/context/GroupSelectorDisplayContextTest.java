@@ -164,6 +164,7 @@ public class GroupSelectorDisplayContextTest {
 	public void testGetGroupTypes() {
 		_testGetGroupTypesWithDefaultSelectedTabRequestAttribute();
 		_testGetGroupTypesWithFileItemSelectorCriterion();
+		_testGetGroupTypesWithGroupTypesParameter();
 		_testGetGroupTypesWithJournalArticleInfoItemItemSelectorCriterion();
 		_testGetGroupTypesWithLegacyItemSelectorViewSelectedTab();
 		_testGetGroupTypesWithObjectEntryItemSelectorViewSelectedTab();
@@ -215,12 +216,12 @@ public class GroupSelectorDisplayContextTest {
 		List<BreadcrumbEntry> breadcrumbEntries =
 			groupSelectorDisplayContext.getBreadcrumbEntries();
 
-		Assert.assertEquals(
-			breadcrumbEntries.toString(), 1, breadcrumbEntries.size());
-
 		BreadcrumbEntry breadcrumbEntry = breadcrumbEntries.get(0);
 
 		Assert.assertEquals("Sites and Libraries", breadcrumbEntry.getTitle());
+
+		Assert.assertEquals(
+			breadcrumbEntries.toString(), 1, breadcrumbEntries.size());
 	}
 
 	private void _testGetBreadcrumbEntriesWithGroupType() {
@@ -231,9 +232,6 @@ public class GroupSelectorDisplayContextTest {
 		List<BreadcrumbEntry> breadcrumbEntries =
 			groupSelectorDisplayContext.getBreadcrumbEntries();
 
-		Assert.assertEquals(
-			breadcrumbEntries.toString(), 2, breadcrumbEntries.size());
-
 		BreadcrumbEntry breadcrumbEntry = breadcrumbEntries.get(0);
 
 		Assert.assertEquals("Sites and Libraries", breadcrumbEntry.getTitle());
@@ -241,6 +239,9 @@ public class GroupSelectorDisplayContextTest {
 		breadcrumbEntry = breadcrumbEntries.get(1);
 
 		Assert.assertEquals("label", breadcrumbEntry.getTitle());
+
+		Assert.assertEquals(
+			breadcrumbEntries.toString(), 2, breadcrumbEntries.size());
 	}
 
 	private void _testGetGroupTypesWithDefaultSelectedTabRequestAttribute() {
@@ -278,6 +279,21 @@ public class GroupSelectorDisplayContextTest {
 
 		Assert.assertEquals(
 			Collections.singleton("test"),
+			groupSelectorDisplayContext.getGroupTypes());
+	}
+
+	private void _testGetGroupTypesWithGroupTypesParameter() {
+		MockLiferayResourceRequest mockLiferayResourceRequest =
+			new MockLiferayResourceRequest();
+
+		mockLiferayResourceRequest.addParameter(
+			"groupTypes", RandomTestUtil.randomString() + ",space-depot");
+
+		GroupSelectorDisplayContext groupSelectorDisplayContext =
+			new GroupSelectorDisplayContext(mockLiferayResourceRequest);
+
+		Assert.assertEquals(
+			Collections.singleton("space-depot"),
 			groupSelectorDisplayContext.getGroupTypes());
 	}
 

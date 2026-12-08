@@ -49,11 +49,17 @@ String scheduledDate = viewLaunchDisplayContext.getScheduledDate();
 				module="{LaunchScheduleButton} from launch-web"
 				props='<%=
 					HashMapBuilder.<String, Object>put(
-						"published", viewLaunchDisplayContext.isPublished()
+						"launchName", launchSetName
+					).put(
+						"launchStatus", viewLaunchDisplayContext.getLaunchStatus()
 					).put(
 						"scheduledDate", scheduledDate
 					).put(
 						"scheduleLaunchURL", viewLaunchDisplayContext.getScheduleLaunchURL()
+					).put(
+						"timeZoneId", viewLaunchDisplayContext.getTimeZoneId()
+					).put(
+						"timeZones", viewLaunchDisplayContext.getTimeZonesJSONArray()
 					).build()
 				%>'
 			/>
@@ -77,11 +83,9 @@ String scheduledDate = viewLaunchDisplayContext.getScheduledDate();
 				module="{LaunchPublishButton} from launch-web"
 				props='<%=
 					HashMapBuilder.<String, Object>put(
-						"published", viewLaunchDisplayContext.isPublished()
+						"launchStatus", viewLaunchDisplayContext.getLaunchStatus()
 					).put(
 						"publishLaunchURL", viewLaunchDisplayContext.getPublishLaunchURL()
-					).put(
-						"scheduled", scheduledDate != null
 					).build()
 				%>'
 			/>

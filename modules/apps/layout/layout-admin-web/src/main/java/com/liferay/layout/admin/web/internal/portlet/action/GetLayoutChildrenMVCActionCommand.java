@@ -8,13 +8,15 @@ package com.liferay.layout.admin.web.internal.portlet.action;
 import com.liferay.depot.group.provider.SiteConnectedGroupGroupProvider;
 import com.liferay.fragment.processor.PortletRegistry;
 import com.liferay.item.selector.ItemSelector;
+import com.liferay.launch.set.details.provider.LaunchSetDetailsProvider;
+import com.liferay.launch.set.permission.LaunchSetPermission;
 import com.liferay.layout.admin.constants.LayoutAdminPortletKeys;
 import com.liferay.layout.admin.web.internal.display.context.LayoutsAdminDisplayContext;
 import com.liferay.layout.admin.web.internal.display.context.MillerColumnsDisplayContext;
 import com.liferay.layout.admin.web.internal.helper.LayoutActionsHelper;
 import com.liferay.layout.seo.provider.LayoutSetSEORobotsProvider;
 import com.liferay.layout.set.prototype.helper.LayoutSetPrototypeHelper;
-import com.liferay.layout.util.template.LayoutConverterRegistry;
+import com.liferay.layout.util.template.LayoutConverter;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.portlet.JSONPortletResponseUtil;
@@ -55,7 +57,7 @@ public class GetLayoutChildrenMVCActionCommand extends BaseMVCActionCommand {
 			WebKeys.THEME_DISPLAY);
 
 		LayoutActionsHelper layoutActionsHelper = new LayoutActionsHelper(
-			_layoutConverterRegistry, _portletRegistry, themeDisplay,
+			_layoutConverter, _portletRegistry, themeDisplay,
 			_translationPermission);
 
 		LayoutsAdminDisplayContext layoutsAdminDisplayContext =
@@ -68,6 +70,7 @@ public class GetLayoutChildrenMVCActionCommand extends BaseMVCActionCommand {
 
 		MillerColumnsDisplayContext millerColumnsDisplayContext =
 			new MillerColumnsDisplayContext(
+				_launchSetDetailsProvider, _launchSetPermission,
 				_layoutSetPrototypeHelper, layoutsAdminDisplayContext,
 				_portal.getLiferayPortletRequest(actionRequest),
 				_portal.getLiferayPortletResponse(actionResponse));
@@ -92,7 +95,13 @@ public class GetLayoutChildrenMVCActionCommand extends BaseMVCActionCommand {
 	private ItemSelector _itemSelector;
 
 	@Reference
-	private LayoutConverterRegistry _layoutConverterRegistry;
+	private LaunchSetDetailsProvider _launchSetDetailsProvider;
+
+	@Reference
+	private LaunchSetPermission _launchSetPermission;
+
+	@Reference
+	private LayoutConverter _layoutConverter;
 
 	@Reference
 	private LayoutLocalService _layoutLocalService;

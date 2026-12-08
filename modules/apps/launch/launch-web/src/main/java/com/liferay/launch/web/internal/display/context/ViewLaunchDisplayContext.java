@@ -6,6 +6,9 @@
 package com.liferay.launch.web.internal.display.context;
 
 import com.liferay.frontend.data.set.model.FDSActionDropdownItem;
+import com.liferay.frontend.data.set.model.FDSSortItemBuilder;
+import com.liferay.frontend.data.set.model.FDSSortItemList;
+import com.liferay.frontend.data.set.model.FDSSortItemListBuilder;
 import com.liferay.frontend.taglib.clay.servlet.taglib.util.CreationMenu;
 import com.liferay.item.selector.ItemSelector;
 import com.liferay.item.selector.criteria.URLItemSelectorReturnType;
@@ -13,11 +16,13 @@ import com.liferay.launch.entry.manager.LaunchEntryManager;
 import com.liferay.launch.entry.manager.LaunchEntryManagerRegistry;
 import com.liferay.launch.web.internal.constants.LaunchFDSNames;
 import com.liferay.launch.web.internal.constants.LaunchPortletKeys;
+import com.liferay.launch.web.internal.util.LaunchTimeZoneUtil;
 import com.liferay.layout.item.selector.LayoutItemSelectorCriterion;
 import com.liferay.object.model.ObjectEntry;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.portlet.LiferayPortletResponse;
 import com.liferay.portal.kernel.portlet.RequestBackedPortletURLFactoryUtil;
@@ -26,6 +31,7 @@ import com.liferay.portal.kernel.portlet.url.builder.ResourceURLBuilder;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
+import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.URLCodec;
@@ -42,6 +48,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TimeZone;
 
 /**
  * @author Alejandro Tardín
@@ -64,7 +72,7 @@ public class ViewLaunchDisplayContext {
 	public String getAPIURL() {
 		String filterString = URLCodec.encodeURL(
 			StringBundler.concat(
-				"r_launchSetToLaunchEntries_c_launchSetId eq '",
+				"r_launchSetToLaunchEntries_l_launchSetId eq '",
 				getLaunchSetId(), "'"));
 
 		return "/o/launch-entries?filter=" + filterString;
@@ -84,7 +92,7 @@ public class ViewLaunchDisplayContext {
 		).put(
 			"launchSetId", getLaunchSetId()
 		).put(
-			"published", isPublished()
+			"published", _isPublished()
 		).put(
 			"resolveLaunchEntryURL",
 			_getResourceURL("/launch/resolve_launch_entry")
@@ -98,7 +106,7 @@ public class ViewLaunchDisplayContext {
 	}
 
 	public CreationMenu getCreationMenu() {
-		if (isPublished()) {
+		if (_isPublished()) {
 			return null;
 		}
 
@@ -118,7 +126,7 @@ public class ViewLaunchDisplayContext {
 	}
 
 	public List<FDSActionDropdownItem> getFDSActionDropdownItems() {
-		if (isPublished()) {
+		if (_isPublished()) {
 			return List.of();
 		}
 
@@ -133,6 +141,31 @@ public class ViewLaunchDisplayContext {
 		return LaunchFDSNames.LAUNCH_ENTRIES;
 	}
 
+	public String getLaunchSetErrorsAPIURL() {
+		String filterString = URLCodec.encodeURL(
+			StringBundler.concat(
+				"r_launchSetToLaunchSetErrors_l_launchSetId eq '",
+				getLaunchSetId(), "'"));
+
+		return "/o/launch-set-errors?filter=" + filterString;
+	}
+
+	public String getLaunchSetErrorsFDSName() {
+		return LaunchFDSNames.LAUNCH_SET_ERRORS;
+	}
+
+	public FDSSortItemList getLaunchSetErrorsFDSSortItemList() {
+		return FDSSortItemListBuilder.add(
+			FDSSortItemBuilder.setDirection(
+				"desc"
+			).setKey(
+				"dateCreated"
+			).setLabel(
+				LanguageUtil.get(_httpServletRequest, "date")
+			).build()
+		).build();
+	}
+
 	public long getLaunchSetId() {
 		if (_launchSetId == null) {
 			_launchSetId = ParamUtil.getLong(
@@ -144,6 +177,15 @@ public class ViewLaunchDisplayContext {
 
 	public String getLaunchSetName() {
 		return ParamUtil.getString(_httpServletRequest, "launchSetName");
+	}
+
+	public String getLaunchStatus() {
+		if (_launchStatus == null) {
+			_launchStatus = _getLaunchStatus(
+				_objectEntryLocalService.fetchObjectEntry(getLaunchSetId()));
+		}
+
+		return _launchStatus;
 	}
 
 	public String getPreviewPageItemSelectedEventName() {
@@ -165,12 +207,17 @@ public class ViewLaunchDisplayContext {
 		layoutItemSelectorCriterion.setShowPrivatePages(true);
 		layoutItemSelectorCriterion.setShowPublicPages(true);
 
-		return String.valueOf(
+		return PortletURLBuilder.create(
 			_itemSelector.getItemSelectorURL(
 				RequestBackedPortletURLFactoryUtil.create(_httpServletRequest),
 				themeDisplay.getSiteGroup(), themeDisplay.getSiteGroupId(),
 				getPreviewPageItemSelectedEventName(),
-				layoutItemSelectorCriterion));
+				layoutItemSelectorCriterion)
+		).setParameter(
+			"groupType", "site"
+		).setParameter(
+			"showGroupSelector", true
+		).buildString();
 	}
 
 	public String getPublishLaunchURL() {
@@ -224,6 +271,21 @@ public class ViewLaunchDisplayContext {
 		return instant.toString();
 	}
 
+	public String getTimeZoneId() {
+		ThemeDisplay themeDisplay = _getThemeDisplay();
+
+		TimeZone timeZone = themeDisplay.getTimeZone();
+
+		return timeZone.getID();
+	}
+
+	public JSONArray getTimeZonesJSONArray() {
+		ThemeDisplay themeDisplay = _getThemeDisplay();
+
+		return LaunchTimeZoneUtil.getTimeZonesJSONArray(
+			themeDisplay.getLocale());
+	}
+
 	public String getUnscheduleLaunchURL() {
 		return PortletURLBuilder.createActionURL(
 			_liferayPortletResponse
@@ -234,25 +296,6 @@ public class ViewLaunchDisplayContext {
 		).setParameter(
 			"launchSetId", getLaunchSetId()
 		).buildString();
-	}
-
-	public boolean isPublished() {
-		if (_published == null) {
-			ObjectEntry objectEntry = _objectEntryLocalService.fetchObjectEntry(
-				getLaunchSetId());
-
-			_published =
-				(objectEntry != null) &&
-				(objectEntry.getStatus() == WorkflowConstants.STATUS_APPROVED);
-		}
-
-		return _published;
-	}
-
-	private String _getClassName(LaunchEntryManager launchEntryManager) {
-		Class<?> modelClass = launchEntryManager.getModelClass();
-
-		return modelClass.getName();
 	}
 
 	private String _getItemSelectedEventName() {
@@ -268,7 +311,7 @@ public class ViewLaunchDisplayContext {
 		return TransformUtil.transform(
 			_getLaunchEntryManagers(),
 			launchEntryManager -> HashMapBuilder.<String, Object>put(
-				"className", _getClassName(launchEntryManager)
+				"className", launchEntryManager.getClassName()
 			).put(
 				"itemSelectorURL",
 				String.valueOf(
@@ -287,19 +330,40 @@ public class ViewLaunchDisplayContext {
 	private List<LaunchEntryManager> _getLaunchEntryManagers() {
 		Locale locale = _getLocale();
 
-		List<LaunchEntryManager> launchEntryManagers =
-			_launchEntryManagerRegistry.getLaunchEntryManagers();
-
-		ListUtil.sort(
-			launchEntryManagers,
+		return ListUtil.sort(
+			ListUtil.filter(
+				_launchEntryManagerRegistry.getLaunchEntryManagers(),
+				launchEntryManager ->
+					launchEntryManager.getItemSelectorCriterion() != null),
 			(launchEntryManager1, launchEntryManager2) -> {
 				String label1 = launchEntryManager1.getLabel(locale);
 				String label2 = launchEntryManager2.getLabel(locale);
 
 				return label1.compareTo(label2);
 			});
+	}
 
-		return launchEntryManagers;
+	private String _getLaunchStatus(ObjectEntry objectEntry) {
+		if (objectEntry == null) {
+			return "open";
+		}
+
+		if (objectEntry.isApproved()) {
+			return "published";
+		}
+
+		if (objectEntry.getStatus() == WorkflowConstants.STATUS_SCHEDULED) {
+			return "scheduled";
+		}
+
+		if (objectEntry.isDraft() &&
+			(MapUtil.getLong(objectEntry.getValues(), "publishErrorsCount") >
+				0)) {
+
+			return "failed";
+		}
+
+		return "open";
 	}
 
 	private Locale _getLocale() {
@@ -321,12 +385,16 @@ public class ViewLaunchDisplayContext {
 			WebKeys.THEME_DISPLAY);
 	}
 
+	private boolean _isPublished() {
+		return Objects.equals(getLaunchStatus(), "published");
+	}
+
 	private final HttpServletRequest _httpServletRequest;
 	private final ItemSelector _itemSelector;
 	private final LaunchEntryManagerRegistry _launchEntryManagerRegistry;
 	private Long _launchSetId;
+	private String _launchStatus;
 	private final LiferayPortletResponse _liferayPortletResponse;
 	private final ObjectEntryLocalService _objectEntryLocalService;
-	private Boolean _published;
 
 }

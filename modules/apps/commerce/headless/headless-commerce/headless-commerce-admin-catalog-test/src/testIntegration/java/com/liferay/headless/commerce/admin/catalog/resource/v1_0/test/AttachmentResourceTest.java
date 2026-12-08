@@ -17,7 +17,7 @@ import com.liferay.commerce.product.model.CPDefinitionOptionValueRel;
 import com.liferay.commerce.product.model.CProduct;
 import com.liferay.commerce.product.model.CommerceCatalog;
 import com.liferay.commerce.product.service.CPAttachmentFileEntryLocalService;
-import com.liferay.commerce.product.service.CPDefinitionLocalService;
+import com.liferay.commerce.product.test.util.CPDefinitionTestUtil;
 import com.liferay.commerce.product.test.util.CPTestUtil;
 import com.liferay.document.library.kernel.model.DLFolderConstants;
 import com.liferay.document.library.kernel.service.DLAppLocalService;
@@ -969,7 +969,7 @@ public class AttachmentResourceTest extends BaseAttachmentResourceTestCase {
 
 			Assert.assertEquals(
 				1,
-				_cpDefinitionLocalService.getCProductCPDefinitionsCount(
+				CPDefinitionTestUtil.getCProductCPDefinitionsCount(
 					cpDefinition1.getCProductId(),
 					WorkflowConstants.STATUS_APPROVED));
 
@@ -1001,18 +1001,15 @@ public class AttachmentResourceTest extends BaseAttachmentResourceTestCase {
 
 			Assert.assertEquals(
 				1,
-				_cpDefinitionLocalService.getCProductCPDefinitionsCount(
+				CPDefinitionTestUtil.getCProductCPDefinitionsCount(
 					cpDefinition1.getCProductId(),
 					WorkflowConstants.STATUS_APPROVED));
 
 			List<CPDefinition> cpDefinitions =
-				_cpDefinitionLocalService.getCProductCPDefinitions(
+				CPDefinitionTestUtil.getCProductCPDefinitions(
 					cpDefinition1.getCProductId(),
 					WorkflowConstants.STATUS_DRAFT, QueryUtil.ALL_POS,
 					QueryUtil.ALL_POS);
-
-			Assert.assertEquals(
-				cpDefinitions.toString(), 1, cpDefinitions.size());
 
 			CPDefinition cpDefinition2 = cpDefinitions.get(0);
 
@@ -1025,6 +1022,9 @@ public class AttachmentResourceTest extends BaseAttachmentResourceTestCase {
 						classNameId, cpDefinition2.getCPDefinitionId(),
 						CPAttachmentFileEntryConstants.TYPE_OTHER,
 						WorkflowConstants.STATUS_ANY));
+
+			Assert.assertEquals(
+				cpDefinitions.toString(), 1, cpDefinitions.size());
 		}
 	}
 
@@ -1224,9 +1224,6 @@ public class AttachmentResourceTest extends BaseAttachmentResourceTestCase {
 
 	@DeleteAfterTestRun
 	private CPDefinition _cpDefinition;
-
-	@Inject
-	private CPDefinitionLocalService _cpDefinitionLocalService;
 
 	@DeleteAfterTestRun
 	private List<CPDefinition> _cpDefinitions = new ArrayList<>();

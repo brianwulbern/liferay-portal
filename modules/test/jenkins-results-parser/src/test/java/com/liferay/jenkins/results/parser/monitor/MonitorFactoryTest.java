@@ -106,7 +106,7 @@ public class MonitorFactoryTest
 	public void testNewMonitorNullType() {
 		_testNewMonitorExpectedIllegalArgumentException(
 			new MonitorConfig(
-				"a", 0, null, MonitorConfig.Severity.MEDIUM, null, 60, null));
+				"a", null, MonitorConfig.Severity.MEDIUM, null, 60, null));
 	}
 
 	@Test
@@ -131,6 +131,8 @@ public class MonitorFactoryTest
 		Properties monitorProperties = new Properties();
 
 		monitorProperties.setProperty("monitor[a].parameter[cadence]", "3600");
+		monitorProperties.setProperty(
+			"monitor[a].parameter[cohort.name]", RandomTestUtil.randomString());
 		monitorProperties.setProperty(
 			"monitor[a].parameter[report.name]", RandomTestUtil.randomString());
 		monitorProperties.setProperty(
@@ -207,7 +209,7 @@ public class MonitorFactoryTest
 	public void testNewMonitorUnknownType() {
 		_testNewMonitorExpectedIllegalArgumentException(
 			new MonitorConfig(
-				"a", 0, null, MonitorConfig.Severity.MEDIUM, null, 60,
+				"a", null, MonitorConfig.Severity.MEDIUM, null, 60,
 				"unknown-type"));
 	}
 

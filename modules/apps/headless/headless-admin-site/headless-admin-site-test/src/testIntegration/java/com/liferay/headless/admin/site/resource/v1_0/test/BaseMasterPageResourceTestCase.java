@@ -22,7 +22,6 @@ import com.liferay.headless.admin.site.client.permission.Permission;
 import com.liferay.headless.admin.site.client.resource.v1_0.MasterPageResource;
 import com.liferay.headless.admin.site.client.serdes.v1_0.MasterPageSerDes;
 import com.liferay.headless.batch.engine.client.dto.v1_0.ImportTask;
-import com.liferay.headless.batch.engine.client.http.HttpInvoker.HttpResponse;
 import com.liferay.headless.batch.engine.client.resource.v1_0.ImportTaskResource;
 import com.liferay.petra.function.UnsafeTriConsumer;
 import com.liferay.petra.function.transform.TransformUtil;
@@ -1258,6 +1257,39 @@ public abstract class BaseMasterPageResourceTestCase {
 	}
 
 	@Test
+	public void testPatchDesignLibraryMasterPage() throws Exception {
+		MasterPage postMasterPage =
+			testPatchDesignLibraryMasterPage_addMasterPage();
+
+		MasterPage randomPatchMasterPage = randomPatchMasterPage();
+
+		@SuppressWarnings("PMD.UnusedLocalVariable")
+		MasterPage patchMasterPage =
+			masterPageResource.patchDesignLibraryMasterPage(
+				null, postMasterPage.getExternalReferenceCode(),
+				randomPatchMasterPage);
+
+		MasterPage expectedPatchMasterPage = postMasterPage.clone();
+
+		BeanTestUtil.copyProperties(
+			randomPatchMasterPage, expectedPatchMasterPage);
+
+		MasterPage getMasterPage =
+			masterPageResource.getDesignLibraryMasterPage(
+				null, patchMasterPage.getExternalReferenceCode());
+
+		assertEquals(expectedPatchMasterPage, getMasterPage);
+		assertValid(getMasterPage);
+	}
+
+	protected MasterPage testPatchDesignLibraryMasterPage_addMasterPage()
+		throws Exception {
+
+		return masterPageResource.postSiteMasterPage(
+			testGroup.getExternalReferenceCode(), randomMasterPage());
+	}
+
+	@Test
 	public void testPatchSiteMasterPage() throws Exception {
 		MasterPage postMasterPage = testPatchSiteMasterPage_addMasterPage();
 
@@ -1416,6 +1448,45 @@ public abstract class BaseMasterPageResourceTestCase {
 		return permissionsMasterPageResource.postSiteMasterPage(
 			testGetSiteMasterPagesPage_getSiteExternalReferenceCode(),
 			masterPage);
+	}
+
+	@Test
+	public void testPutDesignLibraryMasterPage() throws Exception {
+		MasterPage postMasterPage =
+			testPutDesignLibraryMasterPage_addMasterPage();
+
+		MasterPage randomMasterPage = randomMasterPage();
+
+		MasterPage putMasterPage =
+			masterPageResource.putDesignLibraryMasterPage(
+				testPutDesignLibraryMasterPage_getDesignLibraryExternalReferenceCode(),
+				postMasterPage.getExternalReferenceCode(), randomMasterPage);
+
+		assertEquals(randomMasterPage, putMasterPage);
+		assertValid(putMasterPage);
+
+		MasterPage getMasterPage =
+			masterPageResource.getDesignLibraryMasterPage(
+				testPutDesignLibraryMasterPage_getDesignLibraryExternalReferenceCode(),
+				putMasterPage.getExternalReferenceCode());
+
+		assertEquals(randomMasterPage, getMasterPage);
+		assertValid(getMasterPage);
+	}
+
+	protected MasterPage testPutDesignLibraryMasterPage_addMasterPage()
+		throws Exception {
+
+		return masterPageResource.postSiteMasterPage(
+			testGroup.getExternalReferenceCode(), randomMasterPage());
+	}
+
+	protected String
+			testPutDesignLibraryMasterPage_getDesignLibraryExternalReferenceCode()
+		throws Exception {
+
+		throw new UnsupportedOperationException(
+			"This method needs to be implemented");
 	}
 
 	@Test
@@ -1595,24 +1666,29 @@ public abstract class BaseMasterPageResourceTestCase {
 			String... parameters)
 		throws Exception {
 
-		ImportTaskResource importTaskResource = ImportTaskResource.builder(
-		).authentication(
-			_testCompanyAdminUser.getEmailAddress(),
-			PropsValues.DEFAULT_ADMIN_PASSWORD
-		).endpoint(
-			testCompany.getVirtualHostname(),
-			PortalUtil.getPortalServerPort(false), "http"
-		).parameters(
-			parameters
-		).build();
+		HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
 
-		HttpResponse httpResponse =
-			importTaskResource.deleteImportTaskHttpResponse(
-				"com.liferay.headless.admin.site.dto.v1_0.MasterPage", null,
-				null, null, null,
-				JSONUtil.putAll(
-					JSONUtil.put(
-						"externalReferenceCode", () -> externalReferenceCode)));
+		httpInvoker.body(
+			JSONUtil.putAll(
+				JSONUtil.put(
+					"externalReferenceCode", () -> externalReferenceCode)
+			).toString(),
+			"application/json");
+		httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
+		for (int i = 0; i < parameters.length; i += 2) {
+			httpInvoker.parameter(parameters[i], parameters[i + 1]);
+		}
+
+		httpInvoker.path(
+			"http://" + testCompany.getVirtualHostname() + ":" +
+				PortalUtil.getPortalServerPort(false) +
+					"/o/headless-batch-engine/v1.0/import-task/com.liferay.headless.admin.site.dto.v1_0.MasterPage");
+		httpInvoker.userNameAndPassword(
+			_testCompanyAdminUser.getEmailAddress() + ":" +
+				PropsValues.DEFAULT_ADMIN_PASSWORD);
+
+		HttpInvoker.HttpResponse httpResponse = httpInvoker.invoke();
 
 		Assert.assertEquals(expectedStatusCode, httpResponse.getStatusCode());
 
@@ -1807,6 +1883,14 @@ public abstract class BaseMasterPageResourceTestCase {
 
 			if (Objects.equals("permissions", additionalAssertFieldName)) {
 				if (masterPage.getPermissions() == null) {
+					valid = false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("status", additionalAssertFieldName)) {
+				if (masterPage.getStatus() == null) {
 					valid = false;
 				}
 
@@ -2135,6 +2219,16 @@ public abstract class BaseMasterPageResourceTestCase {
 				if (!Objects.deepEquals(
 						masterPage1.getPermissions(),
 						masterPage2.getPermissions())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("status", additionalAssertFieldName)) {
+				if (!Objects.deepEquals(
+						masterPage1.getStatus(), masterPage2.getStatus())) {
 
 					return false;
 				}
@@ -2597,6 +2691,11 @@ public abstract class BaseMasterPageResourceTestCase {
 				"Invalid entity field " + entityFieldName);
 		}
 
+		if (entityFieldName.equals("status")) {
+			throw new IllegalArgumentException(
+				"Invalid entity field " + entityFieldName);
+		}
+
 		if (entityFieldName.equals("taxonomyCategoryBriefs")) {
 			throw new IllegalArgumentException(
 				"Invalid entity field " + entityFieldName);
@@ -2987,4 +3086,4 @@ public abstract class BaseMasterPageResourceTestCase {
 		_masterPageResource;
 
 }
-// LIFERAY-REST-BUILDER-HASH:-1149626408
+// LIFERAY-REST-BUILDER-HASH:1870742234

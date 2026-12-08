@@ -10,13 +10,13 @@ import {
 	isLifecycleStage,
 	lifecycleStagesLabelMap,
 } from 'contacts/pages/account/utils/constants';
-import {omit, pickBy} from 'lodash';
-import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {Routes, setUriQueryValues} from 'shared/util/router';
+import {pickBy} from 'lodash';
+import {setUriQueryValues} from 'shared/util/url';
 import {toThousands} from 'shared/util/numbers';
 import {useAccountFilter} from 'shared/hooks/useAccountFilter';
-import {useQueryRangeSelectors} from 'shared/hooks/useQueryRangeSelectors';
+import {useRangeQueryValues} from 'shared/hooks/useRangeQueryValues';
 import {ILifecycleDetail} from 'shared/api/lifecycle';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IAccountsTouchedDataSetProps {
 	campaignId: string;
@@ -72,13 +72,10 @@ const AccountsTouchedDataSet: React.FC<IAccountsTouchedDataSetProps> = ({
 	lifecycles,
 	loading,
 }) => {
-	const {accountId} = useAccountFilter();
-	const rangeQueryValues = pickBy(useQueryRangeSelectors());
+	const {accountURL} = usePageConfig();
 
-	const apiRangeQueryValues =
-		rangeQueryValues.rangeKey === RangeKeyTimeRanges.CustomRange
-			? omit(rangeQueryValues, 'rangeKey')
-			: rangeQueryValues;
+	const {accountId} = useAccountFilter();
+	const {apiRangeParams} = useRangeQueryValues();
 
 	if (loading) {
 		return <Loading spacer />;
@@ -91,7 +88,7 @@ const AccountsTouchedDataSet: React.FC<IAccountsTouchedDataSetProps> = ({
 					accountIds: accountId,
 					accountLifecycleId: lifecycles?.[0]?.id,
 					channelId,
-					...apiRangeQueryValues,
+					...apiRangeParams,
 				}),
 				`/o/faro/contacts/${groupId}/campaigns/${campaignId}/accounts`
 			)}
@@ -104,10 +101,8 @@ const AccountsTouchedDataSet: React.FC<IAccountsTouchedDataSetProps> = ({
 					value: string;
 				}) =>
 					columns.nameAndLinkRenderer({
-						channelId,
-						groupId,
 						itemData,
-						route: Routes.CONTACTS_ACCOUNT_OVERVIEW,
+						url: accountURL,
 						value,
 					}),
 
@@ -136,18 +131,10 @@ const AccountsTouchedDataSet: React.FC<IAccountsTouchedDataSetProps> = ({
 					/>
 				),
 			}}
+			defaultSort={{key: 'salesforce/openPipelineAmount'}}
 			id="campaign-accounts-dataset"
 			pagination={pagination}
 			showPagination
-			sorts={[
-				{
-					active: true,
-					default: true,
-					direction: 'desc',
-					key: 'salesforce/openPipelineAmount',
-					label: Liferay.Language.get('pipeline-value'),
-				},
-			]}
 			views={views}
 		/>
 	);

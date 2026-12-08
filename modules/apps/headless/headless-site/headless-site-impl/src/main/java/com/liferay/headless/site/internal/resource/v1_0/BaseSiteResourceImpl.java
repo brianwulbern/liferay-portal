@@ -682,6 +682,8 @@ public abstract class BaseSiteResourceImpl
 
 						return site;
 					}
+
+					throw exception;
 				}
 			}
 			else if (site.getExternalReferenceCode() != null) {
@@ -1401,4 +1403,4 @@ public abstract class BaseSiteResourceImpl
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:2085508867
+// LIFERAY-REST-BUILDER-HASH:295001716

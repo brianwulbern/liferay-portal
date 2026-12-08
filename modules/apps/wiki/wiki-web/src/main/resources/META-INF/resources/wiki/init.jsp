@@ -38,8 +38,8 @@ page import="com.liferay.wiki.exception.PageVersionException" %><%@
 page import="com.liferay.wiki.exception.RequiredNodeException" %><%@
 page import="com.liferay.wiki.exception.WikiFormatException" %><%@
 page import="com.liferay.wiki.social.WikiActivityKeys" %><%@
+page import="com.liferay.wiki.util.WikiPageTitleValidatorUtil" %><%@
 page import="com.liferay.wiki.util.comparator.PageVersionComparator" %><%@
-page import="com.liferay.wiki.validator.WikiPageTitleValidator" %><%@
 page import="com.liferay.wiki.web.internal.configuration.WikiPortletInstanceConfiguration" %><%@
 page import="com.liferay.wiki.web.internal.display.context.WikiListPagesDisplayContext" %><%@
 page import="com.liferay.wiki.web.internal.display.context.WikiNodeInfoPanelDisplayContext" %><%@
@@ -54,8 +54,7 @@ page import="com.liferay.wiki.web.internal.frontend.taglib.clay.servlet.taglib.W
 page import="com.liferay.wiki.web.internal.security.permission.resource.WikiNodePermission" %><%@
 page import="com.liferay.wiki.web.internal.security.permission.resource.WikiPagePermission" %><%@
 page import="com.liferay.wiki.web.internal.util.WikiPageAttachmentsUtil" %><%@
-page import="com.liferay.wiki.web.internal.util.WikiUtil" %><%@
-page import="com.liferay.wiki.web.internal.util.WikiWebComponentProvider" %>
+page import="com.liferay.wiki.web.internal.util.WikiUtil" %>
 
 <%@ page import="java.util.Objects" %>
 
@@ -64,13 +63,9 @@ AssetHelper assetHelper = (AssetHelper)request.getAttribute(AssetWebKeys.ASSET_H
 
 WikiRequestHelper wikiRequestHelper = new WikiRequestHelper(request);
 
-WikiGroupServiceConfiguration siteWikiGroupServiceConfiguration = wikiRequestHelper.getWikiGroupServiceConfiguration();
+WikiGroupServiceConfiguration wikiGroupServiceConfiguration = wikiRequestHelper.getWikiGroupServiceConfiguration();
 
 WikiPortletInstanceSettingsHelper wikiPortletInstanceSettingsHelper = new WikiPortletInstanceSettingsHelper(wikiRequestHelper);
-
-WikiWebComponentProvider wikiWebComponentProvider = WikiWebComponentProvider.getWikiWebComponentProvider();
-
-WikiGroupServiceConfiguration wikiGroupServiceConfiguration = wikiWebComponentProvider.getWikiGroupServiceConfiguration();
 
 Format dateTimeFormat = FastDateFormatFactoryUtil.getDateTime(locale, timeZone);
 %>

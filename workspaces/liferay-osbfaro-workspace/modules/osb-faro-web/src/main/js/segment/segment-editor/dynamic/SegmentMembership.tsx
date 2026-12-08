@@ -7,14 +7,18 @@ import InfoPopover from 'shared/components/InfoPopover';
 import React, {useId} from 'react';
 import SearchableEntitiesTableModal from 'shared/components/modals/SearchableEntitiesTableModal';
 import {ACCOUNT_NAME, createOrderIOMap, NAME} from 'shared/util/pagination';
-import {ACCOUNTS, INDIVIDUALS} from 'shared/util/router';
 import {
 	accountsListColumns,
 	individualsListColumns,
 } from 'shared/util/table-columns';
 import {ClayToggle} from '@clayui/form';
 import {Criteria} from './utils/types';
-import {SegmentCategories, SegmentTypes} from 'shared/util/constants';
+import {
+	ACCOUNTS,
+	INDIVIDUALS,
+	SegmentCategories,
+	SegmentTypes,
+} from 'shared/util/constants';
 import {sub} from 'shared/util/lang';
 import {Text} from '@clayui/core';
 import {toLocale} from 'shared/util/numbers';
@@ -22,6 +26,7 @@ import {useField} from 'formik';
 import {useModal} from '@clayui/modal';
 import {useRequest} from 'shared/hooks/useRequest';
 import {validateSegmentInputs} from './utils/utils';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 type MembersParams = {
 	channelId: string;
@@ -120,6 +125,8 @@ const SegmentMembership: React.FC<ISegmentMembershipProps> = ({
 	segmentCategory,
 	segmentType,
 }) => {
+	const config = usePageConfig();
+
 	const previewModal = useModal();
 
 	const criteriaValid = !!criteria && validateSegmentInputs(criteria);
@@ -234,12 +241,7 @@ const SegmentMembership: React.FC<ISegmentMembershipProps> = ({
 					{...(isAccountSegment && {initialDelta: 20})}
 					columns={
 						isAccountSegment
-							? [
-									accountsListColumns.getAccountName({
-										channelId,
-										groupId,
-									}),
-								]
+							? [accountsListColumns.getAccountName(config)]
 							: [
 									{
 										...individualsListColumns.name,

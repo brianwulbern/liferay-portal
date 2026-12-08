@@ -38,7 +38,7 @@ import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
-import com.liferay.dynamic.data.mapping.util.DDMBeanTranslator;
+import com.liferay.dynamic.data.mapping.util.DDMBeanTranslatorUtil;
 import com.liferay.exportimport.kernel.lar.DataLevel;
 import com.liferay.exportimport.kernel.lar.ExportImportDateUtil;
 import com.liferay.exportimport.kernel.lar.ManifestSummary;
@@ -81,7 +81,6 @@ import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.kernel.zip.ZipReader;
-import com.liferay.portal.kernel.zip.ZipReaderFactory;
 import com.liferay.portal.kernel.zip.ZipWriter;
 import com.liferay.portal.repository.liferayrepository.LiferayRepository;
 import com.liferay.portal.test.log.LogCapture;
@@ -360,12 +359,12 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
 				"Unable to find file entry", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 
 		ManifestSummary manifestSummary =
@@ -460,9 +459,7 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 		portletDataContext.setScopeGroupId(_group.getGroupId());
 		portletDataContext.setUserIdStrategy(new TestUserIdStrategy());
 
-		try (ZipReader zipReader = _zipReaderFactory.getZipReader(
-				exportZipWriter.getFile())) {
-
+		try (ZipReader zipReader = new ZipReader(exportZipWriter.getFile())) {
 			portletDataContext.setZipReader(zipReader);
 
 			portletDataContext.clearScopedPrimaryKeys();
@@ -505,16 +502,16 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 						DLFolder.class.getName(),
 						importedDLFolder.getFolderId());
 
-			Assert.assertEquals(
-				workflowDefinitionLinks.toString(), 1,
-				workflowDefinitionLinks.size());
-
 			WorkflowDefinitionLink workflowDefinitionLink =
 				workflowDefinitionLinks.get(0);
 
 			Assert.assertEquals(
 				"Single Approver",
 				workflowDefinitionLink.getWorkflowDefinitionName());
+
+			Assert.assertEquals(
+				workflowDefinitionLinks.toString(), 1,
+				workflowDefinitionLinks.size());
 		}
 	}
 
@@ -917,7 +914,7 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 		DDMStructure ddmStructure, FileEntry fileEntry) {
 
 		DDMFormValues ddmFormValues = new DDMFormValues(
-			_ddmBeanTranslator.translate(ddmStructure.getDDMForm()));
+			DDMBeanTranslatorUtil.translate(ddmStructure.getDDMForm()));
 
 		ddmFormValues.addAvailableLocale(LocaleUtil.US);
 		ddmFormValues.setDefaultLocale(LocaleUtil.US);
@@ -966,9 +963,6 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 	private DataDefinitionResource.Factory _dataDefinitionResourceFactory;
 
 	@Inject
-	private DDMBeanTranslator _ddmBeanTranslator;
-
-	@Inject
 	private DDMStructureLocalService _ddmStructureLocalService;
 
 	@Inject
@@ -983,9 +977,6 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 	private final Collection
 		<ServiceRegistration<DLExportableRepositoryPublisher>>
 			_serviceRegistrations = new ArrayList<>();
-
-	@Inject
-	private ZipReaderFactory _zipReaderFactory;
 
 	private static class ConstantDLExportableRepositoryPublisher
 		implements DLExportableRepositoryPublisher {

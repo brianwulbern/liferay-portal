@@ -21,8 +21,11 @@ export async function addNestedSegmentField({
 	nestedSegmentField: string;
 	page: Page;
 }) {
-	await page.locator('button.dropdown-toggle.btn-outline-secondary').click();
-	await page.getByRole('menuitem', {name: criterionType}).click();
+	await clickAndExpectToBeVisible({
+		autoClick: true,
+		target: page.getByRole('option', {name: criterionType}),
+		trigger: page.getByRole('combobox', {name: 'Condition Type'}),
+	});
 
 	await dragAndDropCriteriaItem({
 		nestedSegmentField,
@@ -58,49 +61,12 @@ export async function addSegmentField({
 	});
 }
 
-export async function addStaticMember({
-	memberNames,
-	page,
-}: {
-	memberNames: string[] | string;
-	page: Page;
-}) {
-	await page.getByRole('button', {name: 'Add Members'}).click();
-
-	const memberNamesArray = Array.isArray(memberNames)
-		? memberNames
-		: [memberNames];
-
-	for (const memberName of memberNamesArray) {
-		await searchByTerm({
-			page,
-			searchTerm: memberName,
-		});
-
-		await page.locator('.clickable').getByText(memberName).first().click();
-	}
-
-	await page.getByRole('button', {exact: true, name: 'Add'}).click();
-}
-
 export async function createBatchSegment(page: Page) {
 	await clickAndExpectToBeVisible({
 		autoClick: true,
 		target: page.getByTestId('batch-segment-dropdown-item'),
-		trigger: page
-			.getByRole('button', {name: 'Menu'})
-			.filter({hasText: 'New Segment'}),
+		trigger: page.getByRole('button', {name: 'New Segment'}),
 	});
-}
-
-export async function createDynamicSegment(page: Page) {
-	await page.getByRole('banner').getByLabel('Menu').click();
-	await page.getByRole('menuitem', {name: 'Dynamic Segment'}).click();
-}
-
-export async function createStaticSegment(page: Page) {
-	await page.getByRole('banner').getByLabel('Menu').click();
-	await page.getByRole('menuitem', {name: 'Static Segment'}).click();
 }
 
 export async function deleteSegment({
@@ -173,7 +139,12 @@ export async function editCriteriaConjunction({
 	index?: number;
 	page: Page;
 }) {
-	await page.locator('.conjunction-button').nth(index).click();
+	await page
+		.getByRole('combobox', {name: 'All of these criteria are met.'})
+		.nth(index)
+		.click();
+
+	await page.getByRole('option', {name: 'Any'}).click();
 }
 
 export async function editSegment(page: Page) {
@@ -226,9 +197,9 @@ export async function selectAsset({
 }) {
 	await page.getByRole('button', {name: 'Select'}).nth(index).click();
 
-	await page.getByPlaceholder('Search').first().click();
-	await page.getByPlaceholder('Search').first().fill(assetName);
-	await page.getByPlaceholder('Search').first().press('Enter');
+	await page.getByRole('dialog').getByPlaceholder('Search').click();
+	await page.getByRole('dialog').getByPlaceholder('Search').fill(assetName);
+	await page.getByRole('dialog').getByPlaceholder('Search').press('Enter');
 
 	await page.locator('.table-title').getByText(assetName).click();
 
@@ -260,7 +231,7 @@ export async function selectBehaviorAsset({
 
 	await page
 		.getByRole('dialog')
-		.getByRole('button', {exact: true, name: 'Select'})
+		.getByRole('button', {exact: true, name: 'Add'})
 		.click();
 }
 
@@ -287,7 +258,7 @@ export async function selectBehaviorPage({
 
 	await page
 		.getByRole('dialog')
-		.getByRole('button', {exact: true, name: 'Select'})
+		.getByRole('button', {exact: true, name: 'Add'})
 		.click();
 }
 

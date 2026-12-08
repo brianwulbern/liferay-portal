@@ -24,11 +24,15 @@ public interface DownstreamBuildReport extends BuildReport {
 
 	public int getPassCount();
 
+	public String getS3ObjectPath();
+
 	public int getSkipCount();
 
 	public TestClassReport getTestClassReport(String testClassName);
 
 	public List<TestClassReport> getTestClassReports();
+
+	public List<TestClassReport> getTestClassReports(String testClassName);
 
 	public List<TestReport> getTestReports();
 
@@ -39,5 +43,7 @@ public interface DownstreamBuildReport extends BuildReport {
 	public boolean isBuildCached();
 
 	public boolean isBuildTimedOut();
+
+	public void setS3ObjectPath(String s3ObjectPath);
 
 }

@@ -7,6 +7,7 @@ package com.liferay.osb.faro.web.internal.controller.main;
 
 import com.liferay.batch.engine.pagination.Page;
 import com.liferay.osb.faro.constants.FaroProjectConstants;
+import com.liferay.osb.faro.engine.client.CerebroEngineClient;
 import com.liferay.osb.faro.engine.client.ContactsEngineClient;
 import com.liferay.osb.faro.model.FaroProject;
 import com.liferay.osb.faro.model.FaroUser;
@@ -28,6 +29,7 @@ import com.liferay.osb.faro.web.internal.exception.FaroValidationException;
 import com.liferay.osb.faro.web.internal.model.display.contacts.ProjectDisplay;
 import com.liferay.osb.faro.web.internal.model.display.contacts.ProjectUsageMetricDisplay;
 import com.liferay.osb.faro.web.internal.util.JSONUtil;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.cache.BasePortalCache;
 import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
@@ -36,6 +38,7 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.service.GroupLocalServiceUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 
@@ -53,6 +56,7 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 
+import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -142,9 +146,6 @@ public class ProjectFaroControllerTest {
 		List<OSBOfferingEntry> osbOfferingEntries =
 			osbAccountEntry.getOfferingEntries();
 
-		Assert.assertEquals(
-			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
-
 		OSBOfferingEntry osbOfferingEntry = osbOfferingEntries.get(0);
 
 		Assert.assertEquals(
@@ -152,6 +153,9 @@ public class ProjectFaroControllerTest {
 			osbOfferingEntry.getProductEntryId());
 		Assert.assertEquals(1, osbOfferingEntry.getQuantity());
 		Assert.assertNotNull(osbOfferingEntry.getStartDate());
+
+		Assert.assertEquals(
+			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
 	}
 
 	@Test
@@ -167,14 +171,14 @@ public class ProjectFaroControllerTest {
 		List<OSBOfferingEntry> osbOfferingEntries =
 			osbAccountEntry.getOfferingEntries();
 
-		Assert.assertEquals(
-			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
-
 		OSBOfferingEntry osbOfferingEntry = osbOfferingEntries.get(0);
 
 		Assert.assertEquals(
 			ProductConstants.SALESFORCE_PRODUCT_ID_DATA_PLATFORM_PRIVATE_BETA,
 			osbOfferingEntry.getProductEntryId());
+
+		Assert.assertEquals(
+			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
 	}
 
 	@Test
@@ -252,14 +256,14 @@ public class ProjectFaroControllerTest {
 		List<OSBOfferingEntry> osbOfferingEntries =
 			osbAccountEntry.getOfferingEntries();
 
-		Assert.assertEquals(
-			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
-
 		osbOfferingEntry = osbOfferingEntries.get(0);
 
 		Assert.assertEquals(
 			ProductConstants.SALESFORCE_PRODUCT_ID_ENTERPRISE,
 			osbOfferingEntry.getProductEntryId());
+
+		Assert.assertEquals(
+			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
 	}
 
 	@Test
@@ -431,6 +435,50 @@ public class ProjectFaroControllerTest {
 			ReflectionTestUtils.invokeMethod(
 				_projectFaroController, "_getProvisionKey", corpProjectUuid,
 				salesforceAccountId));
+	}
+
+	@Test
+	public void testPatchWithTimeZoneId() throws Exception {
+		CerebroEngineClient cerebroEngineClient = Mockito.mock(
+			CerebroEngineClient.class);
+
+		ReflectionTestUtils.setField(
+			_projectFaroController, "cerebroEngineClient", cerebroEngineClient);
+
+		FaroProjectLocalService faroProjectLocalService = Mockito.mock(
+			FaroProjectLocalService.class);
+
+		ReflectionTestUtils.setField(
+			_projectFaroController, "faroProjectLocalService",
+			faroProjectLocalService);
+
+		FaroProject faroProject = Mockito.mock(FaroProject.class);
+
+		long groupId = RandomTestUtil.randomLong();
+
+		Mockito.when(
+			faroProjectLocalService.getFaroProjectByGroupId(groupId)
+		).thenReturn(
+			faroProject
+		);
+
+		_projectFaroController.patch(
+			StringPool.BLANK, StringPool.BLANK, groupId, StringPool.BLANK,
+			"Europe/Madrid");
+
+		InOrder inOrder = Mockito.inOrder(cerebroEngineClient, faroProject);
+
+		inOrder.verify(
+			faroProject
+		).setTimeZoneId(
+			"Europe/Madrid"
+		);
+
+		inOrder.verify(
+			cerebroEngineClient
+		).updateTimeZone(
+			faroProject
+		);
 	}
 
 	@Test
@@ -630,9 +678,6 @@ public class ProjectFaroControllerTest {
 		List<OSBOfferingEntry> osbOfferingEntries =
 			osbAccountEntry.getOfferingEntries();
 
-		Assert.assertEquals(
-			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
-
 		OSBOfferingEntry osbOfferingEntry = osbOfferingEntries.get(0);
 
 		Assert.assertEquals(
@@ -642,6 +687,9 @@ public class ProjectFaroControllerTest {
 		Assert.assertEquals(
 			ProductConstants.OSB_OFFERING_ENTRY_STATUS_ACTIVE,
 			osbOfferingEntry.getStatus());
+
+		Assert.assertEquals(
+			osbOfferingEntries.toString(), 1, osbOfferingEntries.size());
 	}
 
 	private void _assertGetProjectDisplay(String salesforceAccountId)
@@ -652,7 +700,10 @@ public class ProjectFaroControllerTest {
 
 		try (MockedStatic<FaroUserLocalServiceUtil>
 				faroUserLocalServiceUtilMockedStatic = Mockito.mockStatic(
-					FaroUserLocalServiceUtil.class)) {
+					FaroUserLocalServiceUtil.class);
+			MockedStatic<GroupLocalServiceUtil>
+				groupLocalServiceUtilMockedStatic = Mockito.mockStatic(
+					GroupLocalServiceUtil.class)) {
 
 			ProjectDisplay projectDisplay =
 				_projectFaroController.getProjectDisplay(salesforceAccountId);

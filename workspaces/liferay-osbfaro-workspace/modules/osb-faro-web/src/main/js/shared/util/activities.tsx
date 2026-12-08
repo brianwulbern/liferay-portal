@@ -9,13 +9,14 @@ import {
 	formatUTCDate,
 	getCustomDateFormat,
 } from 'shared/util/date';
-import {getSafeDecodedURIComponent} from './util';
+import {getSafeDecodedURIComponent, isBlank} from './util';
 import {AssetTypes, TimeIntervals} from 'shared/util/constants';
 import {PayloadLayout} from 'shared/util/payloadTables';
 import {RangeSelectors} from 'shared/types';
-import {Routes, toRoute} from 'shared/util/router';
 import {sub} from 'shared/util/lang';
 import {UserSession, UserSessionEvent} from 'shared/queries/UserSessionQuery';
+import {Config} from 'shared/util/config';
+import {setUriQueryValues} from 'shared/util/url';
 
 export const CHART_ID = 'individualActivity';
 
@@ -45,19 +46,6 @@ export type SessionEvent = {
 	subtitle: string | undefined;
 	time: moment.Moment;
 	title: string;
-};
-
-export type UserSessionAttributes = {
-	contentLanguageID: string;
-	description: string;
-	devicePixelRatioz: number;
-	header: string;
-	keywords: string;
-	languageID: string;
-	screenHeight: number;
-	screenWidth: number;
-	timezoneOffset: string;
-	userAgent: string;
 };
 
 export type VerticalTimelineHeader = {
@@ -133,6 +121,7 @@ export type CampaignTouch = {
 	origin: string;
 	touches: CampaignTouchMember[];
 	touchesCount: number;
+	visible: boolean;
 };
 
 export type TimelineDay = {
@@ -213,6 +202,37 @@ const toAttributeMap = (
 	Object.fromEntries(attributes.map(({name, value}) => [name, value]));
 
 /**
+ * The fields a payload table can show as rows: every field the source carries
+ * with a plain value, in the order the API returned them, so a field added to
+ * the query shows up without a change here. Apollo's metadata, empty values and
+ * nested values (an event's properties and acquisition parameters get tables of
+ * their own) are left out.
+ */
+export const getDisplayableFields = (
+	source: object
+): Record<string, unknown> => {
+	const isApolloMetadata = (key: string) => key.startsWith('__');
+
+	const isNested = (value: unknown) => typeof value === 'object';
+
+	return Object.fromEntries(
+		Object.entries(source).filter(
+			([key, value]) =>
+				!isApolloMetadata(key) && !isBlank(value) && !isNested(value)
+		)
+	);
+};
+
+/**
+ * How the timeline lays out a session's attributes when its row is expanded:
+ * a single table of every field the session carries.
+ */
+export const SESSION_PAYLOAD_LAYOUT: PayloadLayout = {
+	groups: [],
+	title: Liferay.Language.get('session-attributes'),
+};
+
+/**
  * How the timeline lays out the payload `formatEvents` builds when a row is
  * expanded. The event's own properties join its attributes, while the campaign
  * the touch carried and its acquisition parameters each get a table, with the
@@ -240,6 +260,7 @@ export const ACTIVITY_PAYLOAD_LAYOUT: PayloadLayout = {
  * @returns {Array.<Object>} Array of objects for a vertical timeline.
  */
 export const formatEvents = (
+	config: Config,
 	events: UserSessionEvent[],
 	userAgent?: string,
 	context: EventDashboardContext = {}
@@ -249,15 +270,10 @@ export const formatEvents = (
 	return events.map((event) => {
 		const {
 			acquisitionProperties,
-			applicationId,
 			assetTitle,
 			campaignEntityId,
 			canonicalUrl,
 			createDate,
-			eventDate,
-			eventId,
-			experienceId,
-			experienceName,
 			name,
 			pageTitle,
 			properties,
@@ -269,11 +285,7 @@ export const formatEvents = (
 
 		return {
 			attributes: {
-				applicationId,
-				...(eventDate && {eventDate}),
-				eventId,
-				...(experienceId && {experienceId}),
-				...(experienceName && {experienceName}),
+				...getDisplayableFields(event),
 				...(properties?.length && {
 					properties: toAttributeMap(properties),
 				}),
@@ -283,13 +295,10 @@ export const formatEvents = (
 					),
 				}),
 
-				// The campaign is its own group rather than an event attribute,
-				// and only an event that carried one has it, so the details of
-				// an event without a campaign show no campaign at all. The
-				// group carries the campaign's page too, which the details
-				// link the name to. The page is keyed by the campaign's own
-				// id rather than the utm_cid the touch carried, and only a
-				// resolved campaign has one.
+				// The campaign also gets a group of its own, which links the
+				// name to the campaign's page. The page is keyed by the
+				// campaign's own id rather than the utm_cid the touch carried,
+				// and only a resolved campaign has one.
 
 				...(campaign && {
 					campaign: {
@@ -297,21 +306,26 @@ export const formatEvents = (
 						...(campaignEntityId &&
 							channelId &&
 							groupId && {
-								campaignUrl: toRoute(Routes.CAMPAIGNS_DETAIL, {
-									channelId,
-									groupId,
-									id: campaignEntityId,
-								}),
+								campaignUrl: setUriQueryValues(
+									{
+										id: campaignEntityId,
+									},
+									config.campaignURL
+								),
 							}),
 					},
 				}),
 			},
 			...(campaign && {campaign}),
 			description: assetTitle || pageTitle,
-			descriptionUrl: getEventDashboardUrl(event, {
-				...context,
-				isWebhook,
-			}),
+			descriptionUrl: getEventDashboardUrl(
+				event,
+				{
+					...context,
+					isWebhook,
+				},
+				config
+			),
 			subtitle: !isWebhook
 				? getSafeDecodedURIComponent(canonicalUrl)
 				: undefined,
@@ -344,6 +358,7 @@ const getPageGroupKey = ({pageGroupId}: UserSessionEvent): string =>
  * arrive in.
  */
 export const groupEventsByPage = (
+	config: Config,
 	events: UserSessionEvent[],
 	userAgent?: string,
 	context: EventDashboardContext = {}
@@ -414,6 +429,7 @@ export const groupEventsByPage = (
 		// instead of calling getEventDashboardUrl a second time.
 
 		const formattedPageEvents = formatEvents(
+			config,
 			pageEvents,
 			userAgent,
 			context
@@ -455,7 +471,7 @@ export const groupEventsByPage = (
 		});
 	});
 
-	formatEvents(pagelessEvents, userAgent, context).forEach((item) =>
+	formatEvents(config, pagelessEvents, userAgent, context).forEach((item) =>
 		sortableItems.push({
 			item,
 			latestTime: item.time.valueOf(),
@@ -514,6 +530,7 @@ export const toDayKey = (
 		: formatUTCDate(datetime, DEFAULT_DATE_FORMAT);
 
 export const buildTouchIndividualUrls = (
+	config: Config,
 	campaignDays: Record<
 		string,
 		{campaigns: Array<{touches: Array<{individualId: string | null}>}>}
@@ -529,9 +546,11 @@ export const buildTouchIndividualUrls = (
 			campaigns.forEach(({touches}) =>
 				touches.forEach(({individualId}) => {
 					if (individualId) {
-						urls[individualId] = toRoute(
-							Routes.CONTACTS_INDIVIDUAL,
-							{channelId, groupId, id: individualId}
+						urls[individualId] = setUriQueryValues(
+							{
+								id: individualId,
+							},
+							config.individualURL
 						);
 					}
 				})
@@ -544,7 +563,11 @@ export const buildTouchIndividualUrls = (
 };
 
 export const buildCampaignUrls = (
-	campaignDays: Record<string, {campaigns: Array<{campaignId: string}>}> = {},
+	config: Config,
+	campaignDays: Record<
+		string,
+		{campaigns: Array<Pick<CampaignTouch, 'campaignId' | 'visible'>>}
+	> = {},
 	{channelId, groupId}: EventDashboardContext = {}
 ): Record<string, string> => {
 	if (!channelId || !groupId) {
@@ -553,12 +576,15 @@ export const buildCampaignUrls = (
 
 	return Object.values(campaignDays).reduce<Record<string, string>>(
 		(urls, {campaigns}) => {
-			campaigns.forEach(({campaignId}) => {
-				urls[campaignId] = toRoute(Routes.CAMPAIGNS_DETAIL, {
-					channelId,
-					groupId,
-					id: campaignId,
-				});
+			campaigns.forEach(({campaignId, visible}) => {
+				if (!visible) {
+					return;
+				}
+
+				urls[campaignId] = setUriQueryValues(
+					{id: campaignId},
+					config.campaignURL
+				);
 			});
 
 			return urls;
@@ -665,6 +691,7 @@ export const groupSessionsByDay = <
  * subject — so a day holds its sessions directly.
  */
 export const formatSessions = (
+	config: Config,
 	sessions: UserSession[] = [],
 	context: EventDashboardContext = {}
 ): TimelineDay[] =>
@@ -673,26 +700,17 @@ export const formatSessions = (
 			const items: VerticalTimelineSession[] = [];
 
 			daySessions.forEach((session) => {
-				const events = (session.events ??
-					[]) as unknown as UserSessionEvent[];
+				const events = session.events ?? [];
 
 				items.push({
 					applicationId: events[0]?.applicationId ?? '',
-					attributes: {
-						contentLanguageID: session.contentLanguageID,
-						devicePixelRatioz: session.devicePixelRatioz,
-						header: Liferay.Language.get('session-attributes'),
-						languageID: session.languageID,
-						screenHeight: session.screenHeight,
-						screenWidth: session.screenWidth,
-						timezoneOffset: session.timezoneOffset,
-						userAgent: session.userAgent,
-					},
+					attributes: getDisplayableFields(session),
 					becameKnown: session.becameKnown,
 					browserName: session.browserName,
 					device: session.deviceType,
 					endTime: session.completeDate,
 					nestedItems: groupEventsByPage(
+						config,
 						events,
 						session.userAgent,
 						context

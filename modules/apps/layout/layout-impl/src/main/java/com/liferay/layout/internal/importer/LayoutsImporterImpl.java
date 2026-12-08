@@ -134,10 +134,10 @@ import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortletKeys;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
+import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.kernel.zip.ZipReader;
-import com.liferay.portal.kernel.zip.ZipReaderFactory;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
 import com.liferay.style.book.model.StyleBookEntry;
 import com.liferay.style.book.service.StyleBookEntryLocalService;
@@ -191,7 +191,7 @@ public class LayoutsImporterImpl implements LayoutsImporter {
 		List<LayoutsImporterResultEntry> layoutsImporterResultEntries =
 			new ArrayList<>();
 
-		try (ZipReader zipReader = _zipReaderFactory.getZipReader(file)) {
+		try (ZipReader zipReader = new ZipReader(file)) {
 			_processMasterLayoutLayoutPageTemplateEntries(
 				groupId, layoutsImporterResultEntries, layoutsImportStrategy,
 				preserveItemIds, userId, zipReader);
@@ -290,7 +290,7 @@ public class LayoutsImporterImpl implements LayoutsImporter {
 			long groupId, long layoutPageTemplateCollectionId, File file)
 		throws Exception {
 
-		try (ZipReader zipReader = _zipReaderFactory.getZipReader(file)) {
+		try (ZipReader zipReader = new ZipReader(file)) {
 			List<String> entries = zipReader.getEntries();
 
 			for (String entry : entries) {
@@ -2228,7 +2228,8 @@ public class LayoutsImporterImpl implements LayoutsImporter {
 	}
 
 	private Layout _updateLayoutSettings(
-		long userId, Layout layout, Settings settings) {
+			long userId, Layout layout, Settings settings)
+		throws Exception {
 
 		if (settings == null) {
 			layout.setThemeId(null);
@@ -2455,7 +2456,21 @@ public class LayoutsImporterImpl implements LayoutsImporter {
 				userId);
 		}
 
-		return _layoutLocalService.updateLayout(layout);
+		Layout updatedLayout = _layoutLocalService.updateLayout(layout);
+
+		if (Validator.isNull(settings.getJavascript())) {
+			return updatedLayout;
+		}
+
+		return _layoutLocalService.updateTypeSettings(
+			updatedLayout,
+			UnicodePropertiesBuilder.create(
+				true
+			).fastLoad(
+				updatedLayout.getTypeSettings()
+			).setProperty(
+				"javascript", settings.getJavascript()
+			).buildString());
 	}
 
 	private static final String _PAGE_TEMPLATE_COLLECTION_KEY_DEFAULT =
@@ -2602,9 +2617,6 @@ public class LayoutsImporterImpl implements LayoutsImporter {
 
 	@Reference
 	private ThemeLocalService _themeLocalService;
-
-	@Reference
-	private ZipReaderFactory _zipReaderFactory;
 
 	private static class Thumbnail {
 

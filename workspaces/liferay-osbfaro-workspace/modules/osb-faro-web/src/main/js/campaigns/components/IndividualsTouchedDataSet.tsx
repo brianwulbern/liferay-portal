@@ -7,10 +7,11 @@ import {
 	pagination,
 } from 'shared/components/FrontendDataSet';
 import {getVisitorType} from 'contacts/pages/account/components/IndividualsDataSet';
-import {omit, pickBy} from 'lodash';
-import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {Routes, setUriQueryValues} from 'shared/util/router';
-import {useQueryRangeSelectors} from 'shared/hooks/useQueryRangeSelectors';
+import {pickBy} from 'lodash';
+import {setUriQueryValues} from 'shared/util/url';
+import {useAccountFilter} from 'shared/hooks/useAccountFilter';
+import {useRangeQueryValues} from 'shared/hooks/useRangeQueryValues';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IIndividualsTouchedDataSetProps {
 	campaignId: string;
@@ -62,17 +63,15 @@ const IndividualsTouchedDataSet: React.FC<IIndividualsTouchedDataSetProps> = ({
 	channelId,
 	groupId,
 }) => {
-	const rangeQueryValues = pickBy(useQueryRangeSelectors());
+	const {individualURL} = usePageConfig();
 
-	const apiRangeQueryValues =
-		rangeQueryValues.rangeKey === RangeKeyTimeRanges.CustomRange
-			? omit(rangeQueryValues, 'rangeKey')
-			: rangeQueryValues;
+	const {accountId} = useAccountFilter();
+	const {apiRangeParams, routeRangeParams} = useRangeQueryValues();
 
 	return (
 		<FrontendDataSet
 			apiURL={setUriQueryValues(
-				{channelId, ...apiRangeQueryValues},
+				pickBy({accountIds: accountId, channelId, ...apiRangeParams}),
 				`/o/faro/contacts/${groupId}/campaigns/${campaignId}/individuals`
 			)}
 			customDataRenderers={{
@@ -84,11 +83,9 @@ const IndividualsTouchedDataSet: React.FC<IIndividualsTouchedDataSetProps> = ({
 					value: string;
 				}) =>
 					columns.nameAndLinkRenderer({
-						channelId,
-						groupId,
 						itemData,
-						queryValues: rangeQueryValues,
-						route: Routes.CONTACTS_INDIVIDUAL,
+						queryValues: routeRangeParams,
+						url: individualURL,
 						value,
 					}),
 				lastActiveRenderer: ({value}: {value: string}) =>
@@ -98,6 +95,7 @@ const IndividualsTouchedDataSet: React.FC<IIndividualsTouchedDataSetProps> = ({
 						? columns.cmsLabelRenderer(getVisitorType(value))
 						: '',
 			}}
+			defaultSort={{key: 'lastActivityDate'}}
 			emptyState={{
 				description: Liferay.Language.get(
 					'check-back-later-to-verify-if-data-has-been-received-from-your-data-sources'
@@ -109,15 +107,6 @@ const IndividualsTouchedDataSet: React.FC<IIndividualsTouchedDataSetProps> = ({
 			id="campaign-individuals-dataset"
 			pagination={pagination}
 			showPagination
-			sorts={[
-				{
-					active: true,
-					default: true,
-					direction: 'desc',
-					key: 'lastActivityDate',
-					label: Liferay.Language.get('last-active'),
-				},
-			]}
 			views={views}
 		/>
 	);

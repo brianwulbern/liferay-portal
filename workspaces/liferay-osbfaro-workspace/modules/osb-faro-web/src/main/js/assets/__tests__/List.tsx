@@ -10,17 +10,16 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import {mockChannelContext} from 'test/mock-channel-context';
-import {MemoryRouter} from 'react-router-dom';
 import {Provider} from 'react-redux';
 import {RangeKeyTimeRanges} from 'shared/util/constants';
 import {warmFrontendDataSet} from 'test/warm-frontend-data-set';
-
-jest.unmock('react-dom');
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('@liferay/frontend-data-set-web', () => ({
 	...jest.requireActual('@liferay/frontend-data-set-web'),
 	FrontendDataSet: ({
 		additionalAPIURLParametersTransformer,
+		customDataRenderers,
 		emptyState,
 		filters,
 		groupedFilters,
@@ -30,6 +29,7 @@ jest.mock('@liferay/frontend-data-set-web', () => ({
 		views,
 	}: {
 		additionalAPIURLParametersTransformer?: (loadDataArgs: any) => any;
+		customDataRenderers?: {[key: string]: (props: any) => React.ReactNode};
 		emptyState?: {
 			description?: React.ReactNode;
 			image?: string;
@@ -68,6 +68,23 @@ jest.mock('@liferay/frontend-data-set-web', () => ({
 
 				<div data-testid="fds-transformer-result">
 					{transformerResult}
+				</div>
+
+				<div data-testid="fds-asset-type-with-label">
+					{customDataRenderers?.assetTypeRenderer?.({
+						itemData: {
+							assetType: 'C_ProductSheet',
+							assetTypeLabel: 'Product Sheet',
+						},
+						value: 'C_ProductSheet',
+					})}
+				</div>
+
+				<div data-testid="fds-asset-type-without-label">
+					{customDataRenderers?.assetTypeRenderer?.({
+						itemData: {assetType: 'blog'},
+						value: 'blog',
+					})}
 				</div>
 
 				<div data-testid="fds-sorts">
@@ -329,42 +346,51 @@ jest.mock('shared/util/breadcrumbs', () => ({
 	})),
 }));
 
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useNavigate: jest.fn(),
-	useParams: () => ({
-		channelId: '123',
-		groupId: '23',
-	}),
-}));
+// The page reads its query from the page context and navigates through
+// window.location, so both carry the same query string.
 
-// Default push spy shared across tests, reset in beforeEach.
+const navigate = Liferay.Util.navigate as jest.Mock;
 
-const mockHistoryPush = jest.fn();
+const {location} = window;
 
-const buildInitialEntries = (path = '/workspace/23/123/assets') => [path];
-
-// LDP is enabled by default so the account/segment filters, which are LDP-only,
-// stay present for the shared assertions and the snapshot.
+const mockLocation = (queryString: string) => {
+	Object.defineProperty(window, 'location', {
+		configurable: true,
+		value: {
+			href: `http://localhost/assets${queryString}`,
+			origin: 'http://localhost',
+			pathname: '/assets',
+			search: queryString,
+		},
+	});
+};
 
 const store = mockStore(mockStoreDataLDP);
 
 // Helper: wrap List in the minimum context providers it needs.
 
+// LDP is enabled by default so the account/segment filters, which are LDP-only,
+// stay present for the shared assertions and the snapshot.
+
 const renderList = async ({
+	ldpEnabled = true,
 	queryString = '',
-	store: storeOverride = store,
-}: {queryString?: string; store?: typeof store} = {}) => {
+}: {ldpEnabled?: boolean; queryString?: string} = {}) => {
+	mockLocation(queryString);
+
 	const result = render(
-		<Provider store={storeOverride}>
+		<Provider store={store}>
 			<ChannelContext.Provider value={mockChannelContext() as any}>
-				<MemoryRouter
-					initialEntries={buildInitialEntries(
-						`/workspace/23/123/assets${queryString}`
+				<WorkspacePage
+					channelId="123"
+					friendlyURL="/assets"
+					ldpEnabled={ldpEnabled}
+					params={Object.fromEntries(
+						new URLSearchParams(queryString)
 					)}
 				>
 					<List />
-				</MemoryRouter>
+				</WorkspacePage>
 			</ChannelContext.Provider>
 		</Provider>
 	);
@@ -377,18 +403,20 @@ const renderList = async ({
 	return result;
 };
 
-// Obtain the mocked useNavigate so we can configure it per test.
-
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const {useNavigate} = require('react-router-dom');
-
 beforeAll(warmFrontendDataSet);
+
+afterAll(() => {
+	Object.defineProperty(window, 'location', {
+		configurable: true,
+		value: location,
+	});
+});
 
 describe('List', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 
-		useNavigate.mockReturnValue(mockHistoryPush);
+		mockLocation('');
 	});
 
 	afterEach(cleanup);
@@ -399,7 +427,7 @@ describe('List', () => {
 
 			expect(
 				screen.getByTestId('fds-empty-state-title')
-			).toHaveTextContent('No assets were found.');
+			).toHaveTextContent(/no assets were found\./i);
 		});
 
 		it('should include the check-back-later text in the empty state description', async () => {
@@ -408,7 +436,7 @@ describe('List', () => {
 			expect(
 				screen.getByTestId('fds-empty-state-description')
 			).toHaveTextContent(
-				'Check back later to verify if data has been received from your data sources, or you can try a different date range.'
+				/check back later to verify if data has been received from your data sources, or you can try a different date range\./i
 			);
 		});
 
@@ -416,7 +444,6 @@ describe('List', () => {
 			await renderList();
 
 			const link = screen.getByRole('link', {
-				exact: false,
 				name: /learn more about assets/i,
 			});
 
@@ -438,7 +465,7 @@ describe('List', () => {
 		it('should render the page title "Assets"', async () => {
 			await renderList();
 
-			expect(screen.getByText('Assets')).toBeInTheDocument();
+			expect(screen.getByText(/^assets$/i)).toBeInTheDocument();
 		});
 
 		it('should render the FrontendDataSet component', async () => {
@@ -479,6 +506,39 @@ describe('List', () => {
 			);
 
 			expect(groupedFilters[0].filters).toContain('cmpProjects/id');
+		});
+
+		it('should filter by the id of the asset type and show its name', async () => {
+			await renderList();
+
+			const filters = JSON.parse(
+				screen.getByTestId('fds-filters').textContent
+			);
+
+			const assetTypeFilter = filters.find(
+				(filter: {apiURL: string; id: string; label: string}) =>
+					filter.id === 'assetType'
+			);
+
+			expect(assetTypeFilter.apiURL).toContain('asset-summary-types');
+			expect(assetTypeFilter.itemKey).toBe('id');
+			expect(assetTypeFilter.itemLabel).toBe('name');
+		});
+
+		it('should render the label of the asset type when the asset has one', async () => {
+			await renderList();
+
+			expect(
+				screen.getByTestId('fds-asset-type-with-label')
+			).toHaveTextContent('Product Sheet');
+		});
+
+		it('should render the asset type when the asset has no label', async () => {
+			await renderList();
+
+			expect(
+				screen.getByTestId('fds-asset-type-without-label')
+			).toHaveTextContent('blog');
 		});
 
 		it('should pass the mimeType filter to FrontendDataSet', async () => {
@@ -577,11 +637,11 @@ describe('List', () => {
 
 			fireEvent.click(screen.getByTestId('trigger-view-asset'));
 
-			const pushedPath: string = mockHistoryPush.mock.calls[0][0];
+			const navigatedURL: string = navigate.mock.calls[0][0];
 
-			expect(pushedPath).toContain('rangeKey=CUSTOM');
-			expect(pushedPath).toContain('rangeEnd=2024-03-01');
-			expect(pushedPath).toContain('rangeStart=2024-01-01');
+			expect(navigatedURL).toContain('rangeKey=CUSTOM');
+			expect(navigatedURL).toContain('rangeEnd=2024-03-01');
+			expect(navigatedURL).toContain('rangeStart=2024-01-01');
 		});
 
 		it('should put only the range key on the asset link for a preset range', async () => {
@@ -589,10 +649,10 @@ describe('List', () => {
 
 			fireEvent.click(screen.getByTestId('trigger-view-asset'));
 
-			const pushedPath: string = mockHistoryPush.mock.calls[0][0];
+			const navigatedURL: string = navigate.mock.calls[0][0];
 
-			expect(pushedPath).toContain('rangeKey=7');
-			expect(pushedPath).not.toContain('rangeStart=');
+			expect(navigatedURL).toContain('rangeKey=7');
+			expect(navigatedURL).not.toContain('rangeStart=');
 		});
 	});
 
@@ -845,20 +905,37 @@ describe('List', () => {
 		const getSorts = () =>
 			JSON.parse(screen.getByTestId('fds-sorts').textContent);
 
-		it('should not pass any sort when no orderBy is in the URL', async () => {
+		const getActiveSortKeys = () =>
+			getSorts()
+				.filter((sort: {active: boolean}) => sort.active)
+				.map((sort: {key: string}) => sort.key);
+
+		it('should sort by views when no orderBy is in the URL', async () => {
 			await renderList();
 
-			expect(getSorts()).toBeNull();
+			expect(getActiveSortKeys()).toEqual(['viewsMetric']);
 		});
 
-		it('should ignore an unknown orderBy value', async () => {
+		it('should fall back to views on an unknown orderBy value', async () => {
 			await renderList({queryString: '?orderBy=bogusMetric'});
 
-			expect(getSorts()).toBeNull();
+			expect(getActiveSortKeys()).toEqual(['viewsMetric']);
 		});
 
-		it('should offer every sortable column as a sort option', async () => {
-			await renderList({queryString: '?orderBy=viewsMetric'});
+		it('should keep views as the default sort whatever the orderBy', async () => {
+			await renderList({queryString: '?orderBy=impressionsMetric'});
+
+			const defaultSorts = getSorts().filter(
+				(sort: {default: boolean}) => sort.default
+			);
+
+			expect(defaultSorts.map((sort: {key: string}) => sort.key)).toEqual(
+				['viewsMetric']
+			);
+		});
+
+		it('should offer every sortable column as a sort option without an orderBy', async () => {
+			await renderList();
 
 			const sorts = getSorts();
 
@@ -866,10 +943,14 @@ describe('List', () => {
 				SORTABLE_KEYS
 			);
 
-			sorts.forEach((sort: {direction: string; label: string}) => {
-				expect(sort.direction).toBe('desc');
-				expect(sort.label).toBeTruthy();
-			});
+			sorts.forEach(
+				(sort: {direction: string; key: string; label: string}) => {
+					expect(sort.direction).toBe(
+						sort.key === 'viewsMetric' ? 'desc' : 'asc'
+					);
+					expect(sort.label).toBeTruthy();
+				}
+			);
 		});
 
 		['viewsMetric', 'impressionsMetric', 'downloadsMetric'].forEach(
@@ -924,22 +1005,20 @@ describe('List', () => {
 		});
 
 		describe('when LDP is not enabled', () => {
-			const nonLDPStore = mockStore();
-
 			it('should not include the account filter', async () => {
-				await renderList({store: nonLDPStore});
+				await renderList({ldpEnabled: false});
 
 				expect(getFilterIds()).not.toContain('accountIds');
 			});
 
 			it('should not include the segment filter', async () => {
-				await renderList({store: nonLDPStore});
+				await renderList({ldpEnabled: false});
 
 				expect(getFilterIds()).not.toContain('segmentIds');
 			});
 
 			it('should not render the "Filter by People" grouped filter', async () => {
-				await renderList({store: nonLDPStore});
+				await renderList({ldpEnabled: false});
 
 				const labels = getGroupedFilters().map(
 					(group: {label: string}) => group.label
@@ -949,7 +1028,7 @@ describe('List', () => {
 			});
 
 			it('should keep the "Filter by" grouped filter with its filters', async () => {
-				await renderList({store: nonLDPStore});
+				await renderList({ldpEnabled: false});
 
 				const groupedFilters = getGroupedFilters();
 
@@ -993,19 +1072,19 @@ describe('List', () => {
 	});
 
 	describe('onRangeSelectorChange', () => {
-		it('should call history.push when the range selector changes', async () => {
+		it('should navigate when the range selector changes', async () => {
 			await renderList();
 
 			fireEvent.click(screen.getByTestId('change-range-btn'));
 
-			expect(mockHistoryPush).toHaveBeenCalledTimes(1);
+			expect(navigate).toHaveBeenCalledTimes(1);
 		});
 
 		it('should update the displayed range key after a change', async () => {
 
 			// List calls setRangeSelectors in the onRangeSelectorChange
 			// handler, which causes a re-render passing the new rangeSelectors
-			// to the stub DropdownRangeKey. Since history.push is mocked and
+			// to the stub DropdownRangeKey. Since Liferay.Util.navigate is mocked and
 			// does not navigate, the state update drives the re-render.
 
 			await renderList();
@@ -1017,14 +1096,14 @@ describe('List', () => {
 			);
 		});
 
-		it('should include the new rangeKey in the URL pushed to history', async () => {
+		it('should include the new rangeKey in the URL it navigates to', async () => {
 			await renderList();
 
 			fireEvent.click(screen.getByTestId('change-range-btn'));
 
-			const pushedPath: string = mockHistoryPush.mock.calls[0][0];
+			const navigatedURL: string = navigate.mock.calls[0][0];
 
-			expect(pushedPath).toContain(RangeKeyTimeRanges.Last7Days);
+			expect(navigatedURL).toContain(RangeKeyTimeRanges.Last7Days);
 		});
 
 		it('should reset page to DEFAULT_CUR (1) when the range changes', async () => {
@@ -1034,9 +1113,9 @@ describe('List', () => {
 
 			// FaroConstants.pagination.cur === 1 in the jest config globals
 
-			const pushedPath: string = mockHistoryPush.mock.calls[0][0];
+			const navigatedURL: string = navigate.mock.calls[0][0];
 
-			expect(pushedPath).toContain('page=1');
+			expect(navigatedURL).toContain('page=1');
 		});
 
 		it('should strip rangeEnd and rangeStart from the URL when switching to a preset range', async () => {
@@ -1051,10 +1130,10 @@ describe('List', () => {
 
 			fireEvent.click(screen.getByTestId('change-range-btn'));
 
-			const pushedPath: string = mockHistoryPush.mock.calls[0][0];
+			const navigatedURL: string = navigate.mock.calls[0][0];
 
-			expect(pushedPath).not.toContain('rangeEnd=2024-03-01');
-			expect(pushedPath).not.toContain('rangeStart=2024-01-01');
+			expect(navigatedURL).not.toContain('rangeEnd=2024-03-01');
+			expect(navigatedURL).not.toContain('rangeStart=2024-01-01');
 		});
 
 		it('should include rangeEnd and rangeStart in the URL for a custom range', async () => {
@@ -1065,10 +1144,10 @@ describe('List', () => {
 			// pickBy strips null values; rangeEnd and rangeStart are truthy
 			// for a custom range, so they should appear in the URL.
 
-			const pushedPath: string = mockHistoryPush.mock.calls[0][0];
+			const navigatedURL: string = navigate.mock.calls[0][0];
 
-			expect(pushedPath).toContain('rangeEnd=2024-03-01');
-			expect(pushedPath).toContain('rangeStart=2024-01-01');
+			expect(navigatedURL).toContain('rangeEnd=2024-03-01');
+			expect(navigatedURL).toContain('rangeStart=2024-01-01');
 		});
 
 		it('should update the displayed range key to CustomRange after a custom range change', async () => {
@@ -1098,7 +1177,8 @@ describe('List', () => {
 					channelId: '123',
 					groupId: '23',
 					label: 'Channel 1',
-				})
+				}),
+				expect.anything()
 			);
 		});
 
@@ -1117,9 +1197,9 @@ describe('List', () => {
 					<ChannelContext.Provider
 						value={contextWithNoChannel as any}
 					>
-						<MemoryRouter initialEntries={buildInitialEntries()}>
+						<WorkspacePage channelId="123" friendlyURL="/assets">
 							<List />
-						</MemoryRouter>
+						</WorkspacePage>
 					</ChannelContext.Provider>
 				</Provider>
 			);
@@ -1127,7 +1207,8 @@ describe('List', () => {
 			expect(breadcrumbs.getHome).toHaveBeenCalledWith(
 				expect.objectContaining({
 					label: undefined,
-				})
+				}),
+				expect.anything()
 			);
 		});
 	});
@@ -1188,35 +1269,21 @@ describe('List', () => {
 			expect(container.querySelector('.sticker')).toBeInTheDocument();
 		});
 
-		it('should push the page aside when the panel is open', async () => {
-			const {container} = await renderList();
+		it('should open the info panel and close it from its Close button', async () => {
+			await renderList();
 
 			fireEvent.click(screen.getByTestId('trigger-info-panel'));
 
-			expect(container.querySelector('.index-root')).toHaveClass(
-				'c-slideout-push-end'
+			const closeButton = screen.getByRole('button', {name: /^close$/i});
+
+			expect(closeButton.closest('.sidebar')).not.toHaveAttribute(
+				'inert'
 			);
-		});
 
-		it('should not push the page before the panel is opened', async () => {
-			const {container} = await renderList();
-
-			expect(container.querySelector('.index-root')).not.toHaveClass(
-				'c-slideout-push-end'
-			);
-		});
-
-		it('should stop pushing the page after the panel is closed', async () => {
-			const {container} = await renderList();
-
-			fireEvent.click(screen.getByTestId('trigger-info-panel'));
-
-			fireEvent.click(screen.getByRole('button', {name: 'Close'}));
+			fireEvent.click(closeButton);
 
 			await waitFor(() =>
-				expect(container.querySelector('.index-root')).not.toHaveClass(
-					'c-slideout-push-end'
-				)
+				expect(closeButton.closest('.sidebar')).toHaveAttribute('inert')
 			);
 		});
 
@@ -1225,7 +1292,7 @@ describe('List', () => {
 
 			fireEvent.click(screen.getByTestId('trigger-info-panel'));
 
-			expect(screen.getByText('Categorization')).toBeInTheDocument();
+			expect(screen.getByText(/^categorization$/i)).toBeInTheDocument();
 		});
 	});
 
@@ -1234,7 +1301,7 @@ describe('List', () => {
 			await renderList();
 
 			fireEvent.click(screen.getByTestId('trigger-info-panel'));
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
 			expect(
 				screen.getByText('No Categories were found for this asset.')
@@ -1247,9 +1314,9 @@ describe('List', () => {
 			fireEvent.click(
 				screen.getByTestId('trigger-info-panel-with-items')
 			);
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
-			expect(screen.getByText('Topic')).toBeInTheDocument();
+			expect(screen.getByText(/^topic$/i)).toBeInTheDocument();
 			expect(screen.getByText('Category One')).toBeInTheDocument();
 			expect(screen.getByText('Category Two')).toBeInTheDocument();
 		});
@@ -1260,9 +1327,9 @@ describe('List', () => {
 			fireEvent.click(
 				screen.getByTestId('trigger-info-panel-empty-vocab')
 			);
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
-			expect(screen.getByText('Topics')).toBeInTheDocument();
+			expect(screen.getByText(/^topics$/i)).toBeInTheDocument();
 			expect(screen.queryByText('Genres')).not.toBeInTheDocument();
 		});
 
@@ -1272,9 +1339,9 @@ describe('List', () => {
 			fireEvent.click(
 				screen.getByTestId('trigger-info-panel-with-items')
 			);
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
-			expect(screen.getAllByText('Topic')).toHaveLength(1);
+			expect(screen.getAllByText(/^topic$/i)).toHaveLength(1);
 			expect(screen.getByText('Category One')).toBeInTheDocument();
 			expect(screen.getByText('Category Two')).toBeInTheDocument();
 		});
@@ -1285,7 +1352,7 @@ describe('List', () => {
 			fireEvent.click(
 				screen.getByTestId('trigger-info-panel-with-items')
 			);
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
 			expect(
 				screen.queryByText('No Categories were found for this asset.')
@@ -1298,7 +1365,7 @@ describe('List', () => {
 			await renderList();
 
 			fireEvent.click(screen.getByTestId('trigger-info-panel'));
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
 			expect(
 				screen.getByText('No Tags were found for this asset.')
@@ -1311,7 +1378,7 @@ describe('List', () => {
 			fireEvent.click(
 				screen.getByTestId('trigger-info-panel-with-items')
 			);
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
 			expect(screen.getByText('Tag One')).toBeInTheDocument();
 		});
@@ -1322,7 +1389,7 @@ describe('List', () => {
 			fireEvent.click(
 				screen.getByTestId('trigger-info-panel-with-items')
 			);
-			fireEvent.click(screen.getByText('Categorization'));
+			fireEvent.click(screen.getByText(/^categorization$/i));
 
 			expect(
 				screen.queryByText('No Tags were found for this asset.')

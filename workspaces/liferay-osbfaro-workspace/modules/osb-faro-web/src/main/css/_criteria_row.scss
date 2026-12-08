@@ -5,6 +5,11 @@
 	flex: 1;
 	padding: 8px 0;
 
+	&:focus-visible {
+		border-color: $primary;
+		outline: 0;
+	}
+
 	.drag-icon {
 		margin-right: 8px;
 	}
@@ -134,7 +139,6 @@
 
 	.non-existent-property-message {
 		color: $error;
-		flex-grow: 1;
 		font-size: $fontSizeSmall;
 		font-style: italic;
 		font-weight: $fontWeightSemiBold;

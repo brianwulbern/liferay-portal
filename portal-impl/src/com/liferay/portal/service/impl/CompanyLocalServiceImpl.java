@@ -34,7 +34,6 @@ import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.db.partition.DBPartition;
 import com.liferay.portal.kernel.encryptor.CompanyKeyResolverUtil;
 import com.liferay.portal.kernel.encryptor.EncryptorException;
-import com.liferay.portal.kernel.encryptor.EncryptorUtil;
 import com.liferay.portal.kernel.exception.CompanyMaxUsersException;
 import com.liferay.portal.kernel.exception.CompanyMxException;
 import com.liferay.portal.kernel.exception.CompanyNameException;
@@ -551,20 +550,15 @@ public class CompanyLocalServiceImpl extends CompanyLocalServiceBaseImpl {
 	public void checkCompanyKey(long companyId) throws PortalException {
 		Company company = companyPersistence.findByPrimaryKey(companyId);
 
-		if (Validator.isNotNull(company.getKey())) {
+		if (Validator.isNull(company.getKey())) {
+			company.setKey(_generateKey(companyId));
+
+			_companyInfoPersistence.update(company.getCompanyInfo());
+
 			return;
 		}
 
-		try {
-			company.setKey(
-				CompanyKeyResolverUtil.wrapKey(
-					companyId, EncryptorUtil.generateKey()));
-		}
-		catch (EncryptorException encryptorException) {
-			throw new SystemException(encryptorException);
-		}
-
-		_companyInfoPersistence.update(company.getCompanyInfo());
+		CompanyKeyResolverUtil.rotateKey(company);
 	}
 
 	@Override
@@ -626,7 +620,7 @@ public class CompanyLocalServiceImpl extends CompanyLocalServiceBaseImpl {
 
 		try (SafeCloseable safeCloseable1 =
 				PortalInstances.setCopyInProcessCompanyIdWithSafeCloseable(
-					fromCompanyId)) {
+					fromCompanyId, toCompanyId)) {
 
 			DBPartitionUtil.copyDBPartition(fromCompanyId, toCompanyId);
 
@@ -738,7 +732,9 @@ public class CompanyLocalServiceImpl extends CompanyLocalServiceBaseImpl {
 	public Company deleteLogo(long companyId) throws PortalException {
 		Company company = companyPersistence.findByPrimaryKey(companyId);
 
-		PortalUtil.updateImageId(company, false, null, "logoId", 0, 0, 0);
+		PortalUtil.updateImageId(
+			company.getCompanyId(), company.getLogoId(), company::setLogoId,
+			false, null, 0, 0, 0);
 
 		return company;
 	}
@@ -1204,7 +1200,8 @@ public class CompanyLocalServiceImpl extends CompanyLocalServiceBaseImpl {
 		company.setHomeURL(homeURL);
 
 		PortalUtil.updateImageId(
-			company, hasLogo, logoBytes, "logoId", 0, 0, 0);
+			company.getCompanyId(), company.getLogoId(), company::setLogoId,
+			hasLogo, logoBytes, 0, 0, 0);
 
 		company.setName(name);
 		company.setLegalName(legalName);
@@ -2444,8 +2441,7 @@ public class CompanyLocalServiceImpl extends CompanyLocalServiceBaseImpl {
 
 	private String _generateKey(long companyId) {
 		try {
-			return CompanyKeyResolverUtil.wrapKey(
-				companyId, EncryptorUtil.generateKey());
+			return CompanyKeyResolverUtil.generateKey(companyId, null);
 		}
 		catch (EncryptorException encryptorException) {
 			throw new SystemException(encryptorException);
@@ -2819,10 +2815,6 @@ public class CompanyLocalServiceImpl extends CompanyLocalServiceBaseImpl {
 		public void modifiedService(
 			ServiceReference<PortalInstanceLifecycleManager> serviceReference,
 			PortalInstanceLifecycleManager portalInstanceLifecycleManager) {
-
-			removedService(serviceReference, portalInstanceLifecycleManager);
-
-			addingService(serviceReference);
 		}
 
 		@Override

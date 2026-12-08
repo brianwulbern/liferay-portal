@@ -1,13 +1,11 @@
 import LifecycleChart from '../LifecycleChart';
 import React from 'react';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen} from 'test/render';
 import {ILifecycleStage} from 'lifecycle/utils/types';
 import {
 	LifecycleContextProvider,
 	useLifecycle,
 } from '../../context/LifecycleContext';
-
-jest.unmock('react-dom');
 
 let stageCount = 0;
 
@@ -129,7 +127,7 @@ describe('LifecycleChart', () => {
 		expect(
 			container.querySelector('.loading-root')?.closest('.card')
 		).toHaveStyle({minHeight: '432px'});
-		expect(queryByText('Aware')).toBeNull();
+		expect(queryByText(/^aware$/i)).toBeNull();
 	});
 
 	it('should not reserve the loading height once the stages arrive', () => {

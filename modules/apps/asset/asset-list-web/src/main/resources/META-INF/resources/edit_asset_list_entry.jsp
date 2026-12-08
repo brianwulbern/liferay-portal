@@ -20,9 +20,11 @@ portletDisplay.setShowBackIcon(true);
 portletDisplay.setURLBack(redirect);
 
 renderResponse.setTitle(assetListDisplayContext.getAssetListEntryTitle());
+
+boolean assetListEntryAudienceEntryRelsEnabled = FeatureFlagManagerUtil.isEnabled(company.getCompanyId(), "LPD-109242") && !FeatureFlagManagerUtil.isEnabled(CompanyConstants.SYSTEM, "LPD-78863");
 %>
 
-<c:if test="<%= !editAssetListDisplayContext.isSegmentationEnabled(company.getCompanyId()) %>">
+<c:if test="<%= !assetListEntryAudienceEntryRelsEnabled && !editAssetListDisplayContext.isSegmentationEnabled(company.getCompanyId()) %>">
 	<clay:stripe
 		defaultTitleDisabled="<%= true %>"
 		dismissible="<%= true %>"
@@ -64,10 +66,10 @@ renderResponse.setTitle(assetListDisplayContext.getAssetListEntryTitle());
 				<span aria-hidden="true" class="loading-animation loading-animation-sm mt-4"></span>
 
 				<c:choose>
-					<c:when test='<%= FeatureFlagManagerUtil.isEnabled(company.getCompanyId(), "LPD-109242") %>'>
+					<c:when test="<%= assetListEntryAudienceEntryRelsEnabled %>">
 						<react:component
 							module="{AudienceVariationsNav} from asset-list-web"
-							props="<%= editAssetListDisplayContext.getAudienceVariationsData() %>"
+							props="<%= editAssetListDisplayContext.getAudienceVariationsNavProps() %>"
 						/>
 					</c:when>
 					<c:otherwise>

@@ -72,7 +72,6 @@ import com.liferay.headless.admin.site.client.dto.v1_0.WidgetPageWidgetInstance;
 import com.liferay.headless.admin.site.client.http.HttpInvoker;
 import com.liferay.headless.admin.site.client.pagination.Page;
 import com.liferay.headless.admin.site.client.pagination.Pagination;
-import com.liferay.headless.admin.site.client.problem.Problem;
 import com.liferay.headless.admin.site.client.resource.v1_0.SitePageResource;
 import com.liferay.headless.admin.site.client.scope.Scope;
 import com.liferay.headless.admin.site.client.serdes.v1_0.FragmentImageValueSerDes;
@@ -83,7 +82,11 @@ import com.liferay.headless.admin.site.resource.v1_0.test.util.LayoutUtilityPage
 import com.liferay.headless.admin.site.resource.v1_0.test.util.PageElementsTestUtil;
 import com.liferay.headless.admin.site.resource.v1_0.test.util.PageExperiencesTestUtil;
 import com.liferay.headless.admin.site.resource.v1_0.test.util.PageSpecificationsTestUtil;
+import com.liferay.headless.admin.site.resource.v1_0.test.util.ProblemExceptionTestUtil;
 import com.liferay.headless.admin.site.resource.v1_0.test.util.SettingsTestUtil;
+import com.liferay.headless.batch.engine.client.dto.v1_0.FailedItem;
+import com.liferay.headless.batch.engine.client.dto.v1_0.ImportTask;
+import com.liferay.headless.batch.engine.client.resource.v1_0.ImportTaskResource;
 import com.liferay.info.field.InfoField;
 import com.liferay.info.field.type.InfoFieldType;
 import com.liferay.info.form.InfoForm;
@@ -115,18 +118,17 @@ import com.liferay.object.service.ObjectFieldSettingLocalService;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.petra.function.UnsafeBiConsumer;
 import com.liferay.petra.function.UnsafeFunction;
-import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.function.UnsafeTriConsumer;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.CentralizedThreadLocal;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.feature.flag.constants.FeatureFlagConstants;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
-import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.lazy.referencing.LazyReferencingThreadLocal;
 import com.liferay.portal.kernel.model.BaseModelListener;
@@ -135,13 +137,13 @@ import com.liferay.portal.kernel.model.CustomizedPages;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.LayoutConstants;
+import com.liferay.portal.kernel.model.LayoutSetPrototype;
 import com.liferay.portal.kernel.model.LayoutTypePortletConstants;
 import com.liferay.portal.kernel.model.ModelListener;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
-import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
@@ -154,6 +156,7 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.util.BundleContextTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -176,13 +179,13 @@ import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.props.test.util.PropsTemporarySwapper;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.segments.constants.SegmentsExperienceConstants;
@@ -231,7 +234,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 	@Rule
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
-			LazyReferencingTestRule.INSTANCE, new LiferayIntegrationTestRule(),
+			LazyReferencingTestRule.INSTANCE,
 			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Ignore
@@ -338,16 +341,21 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 		_testGetSiteSitePageWithDeletedOpenGraphImage(serviceContext);
 		_testGetSiteSitePageWithWidgetPageTypeWithWidgetPageWidgetInstances();
+
+		_testGetSiteSitePageStatus();
 	}
 
 	@Override
 	@Test
+	@TestInfo({"LPD-103862", "LPD-116351"})
 	public void testGetSiteSitePageSitePagesPage() throws Exception {
 		super.testGetSiteSitePageSitePagesPage();
 
 		_testGetSiteSitePageSitePagesPageWithContentPage();
 		_testGetSiteSitePageSitePagesPageWithFlatten();
+		_testGetSiteSitePageSitePagesPageWithPageSpecificationVersionsNestedField();
 		_testGetSiteSitePageSitePagesPageWithPermissions();
+		_testGetSiteSitePageSitePagesPageWithSiteTemplate();
 		_testGetSiteSitePageSitePagesPageWithUnknownSitePageExternalReferenceCode();
 		_testGetSiteSitePageSitePagesPageWithUnsupportedType();
 		_testGetSiteSitePageSitePagesPageWithoutViewPermission();
@@ -355,7 +363,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 	@Override
 	@Test
-	@TestInfo("LPD-103773")
+	@TestInfo({"LPD-103773", "LPD-103862", "LPD-116351"})
 	public void testGetSiteSitePagesPage() throws Exception {
 		super.testGetSiteSitePagesPage();
 
@@ -363,6 +371,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testGetSitePageSitePagesPage(true);
 		_testGetSiteSitePagesPageWithFlatten();
 		_testGetSiteSitePagesPageWithPageSpecificationVersionsNestedField();
+		_testGetSiteSitePagesPageWithSiteTemplate();
 	}
 
 	@Override
@@ -400,7 +409,9 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 	@FeatureFlag("LPD-38869")
 	@Override
 	@Test
-	@TestInfo({"LPD-83094", "LPD-101791"})
+	@TestInfo(
+		{"LPD-83094", "LPD-97551", "LPD-101791", "LPD-116313", "LPD-116351"}
+	)
 	public void testPostSiteSitePage() throws Exception {
 		super.testPostSiteSitePage();
 
@@ -428,6 +439,15 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testPostSiteSitePageWithPageElements();
 		_testPostSiteSitePageWithPageSpecifications();
 		_testPostSiteSitePageWithContentPageSpecification();
+		_testPostSiteSitePageWithDuplicateFragmentInstanceUUID();
+		_testPostSiteSitePageWithDuplicateFriendlyURLPath();
+		_testPostSiteSitePageWithDuplicatePageExperienceUUID();
+		_testPostSiteSitePageWithDuplicateUUID();
+		_testPostSiteSitePageWithImportTask();
+		_testPostSiteSitePageWithInvalidFriendlyURLPath();
+		_testPostSiteSitePageWithInvalidSitemapPagePriority();
+		_testPostSiteSitePageWithReservedFriendlyURLPath();
+		_testPostSiteSitePageWithSiteTemplate();
 		_testPostSiteSitePageWithWidgetPageSettings();
 		_testPostSiteSitePageWithWidgetPageSettingsWithWidgetPageTemplate();
 		_testPostSiteSitePageWithWidgetPageTypeIsDeprecated();
@@ -481,8 +501,9 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		{
 			"LPD-72013", "LPD-74331", "LPD-75450", "LPD-77124", "LPD-77505",
 			"LPD-77576", "LPD-77852", "LPD-78667", "LPD-79415", "LPD-80061",
-			"LPD-81793", "LPD-83094", "LPD-97454", "LPD-101044", "LPD-101791",
-			"LPD-103694", "LPD-110626", "LPD-113027"
+			"LPD-81793", "LPD-83094", "LPD-97454", "LPD-97551", "LPD-101044",
+			"LPD-101791", "LPD-103694", "LPD-110626", "LPD-113027",
+			"LPD-114784", "LPD-116351"
 		}
 	)
 	public void testPutSiteSitePage() throws Exception {
@@ -504,6 +525,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testPutSiteSitePageWithCachedFragmentEntryLink();
 		_testPutSiteSitePageWithContentPageSpecification();
 		_testPutSiteSitePageWithDefaultAssetPublisher();
+		_testPutSiteSitePageWithDuplicatePageExperienceUUID();
+		_testPutSiteSitePageWithDuplicateUUID();
 		_testPutSiteSitePageWithEmptyLayout();
 		_testPutSiteSitePageWithExportedPageSetSitePageAsFirstPage(
 			serviceContext);
@@ -513,7 +536,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testPutSiteSitePageWithFormFragmentPageElements();
 		LazyReferencingTestUtil.executeWithLazyReferencingSafeCloseable(
 			this::_testPutSiteSitePageWithMissingTaxonomyCategories);
-		_assertProblemException(
+		ProblemExceptionTestUtil.assertProblemException(
 			"NOT_FOUND", null,
 			this::_testPutSiteSitePageWithMissingTaxonomyCategories);
 		_testPutSiteSitePageWithPageElements();
@@ -521,6 +544,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testPutSiteSitePageWithPageSpecifications();
 		_testPutSiteSitePageWithParentLayout();
 		_testPutSiteSitePageWithPriority();
+		_testPutSiteSitePageWithSiteTemplate();
 		_testPutSiteSitePageWithStagingImport(serviceContext);
 		_testPutSiteSitePageWithWidgetPageSettings();
 		_testPutSiteSitePageWithWidgetPageSettingsWithWidgetPageTemplate();
@@ -862,8 +886,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		throws Exception {
 
 		for (Layout layout : layouts) {
-			_assertProblemException(
-				expectedTitle,
+			ProblemExceptionTestUtil.assertProblemException(
+				"BAD_REQUEST", expectedTitle,
 				() -> sitePageResource.deleteSiteSitePage(
 					testGroup.getExternalReferenceCode(),
 					layout.getExternalReferenceCode()));
@@ -898,10 +922,6 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		FragmentEditableElement[] fragmentEditableElements =
 			fragmentInstance.getFragmentEditableElements();
 
-		Assert.assertEquals(
-			fragmentEditableElements.toString(), 1,
-			fragmentEditableElements.length);
-
 		FragmentEditableElement fragmentEditableElement =
 			fragmentEditableElements[0];
 
@@ -914,6 +934,10 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 		Assert.assertEquals(
 			fragmentImageValue, fragmentImage.getFragmentImageValue());
+
+		Assert.assertEquals(
+			fragmentEditableElements.toString(), 1,
+			fragmentEditableElements.length);
 	}
 
 	private void _assertFragmentImageValues(
@@ -1079,12 +1103,12 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 	private void _assertMapEquals(
 		Map<String, String> expectedMap, Map<String, String> map) {
 
-		Assert.assertEquals(
-			MapUtil.toString(map), expectedMap.size(), map.size());
-
 		for (Map.Entry<String, String> entry : expectedMap.entrySet()) {
 			Assert.assertEquals(entry.getValue(), map.get(entry.getKey()));
 		}
+
+		Assert.assertEquals(
+			MapUtil.toString(map), expectedMap.size(), map.size());
 	}
 
 	private void _assertNestedFields(SitePage sitePage) throws Exception {
@@ -1160,10 +1184,6 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			PageSpecification pageSpecification =
 				pageSpecificationVersion.getPageSpecification();
 
-			if (pageSpecification == null) {
-				continue;
-			}
-
 			Assert.assertEquals(
 				draftLayout.getExternalReferenceCode(),
 				pageSpecification.getExternalReferenceCode());
@@ -1230,8 +1250,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			String expectedTitle, SitePage sitePage)
 		throws Exception {
 
-		_assertProblemException(
-			expectedTitle,
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST", expectedTitle,
 			() -> sitePageResource.patchSiteSitePage(
 				testGroup.getExternalReferenceCode(),
 				sitePage.getExternalReferenceCode(), false, sitePage));
@@ -1241,8 +1261,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			String expectedTitle, Layout layout)
 		throws Exception {
 
-		_assertProblemException(
-			expectedTitle,
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST", expectedTitle,
 			() -> sitePageResource.postSiteSitePagePageSpecification(
 				testGroup.getExternalReferenceCode(),
 				layout.getExternalReferenceCode(),
@@ -1266,30 +1286,6 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		}
 	}
 
-	private void _assertProblemException(
-			String expectedStatus, String expectedTitle,
-			UnsafeRunnable<Exception> unsafeRunnable)
-		throws Exception {
-
-		try {
-			unsafeRunnable.run();
-			Assert.fail();
-		}
-		catch (Problem.ProblemException problemException) {
-			Problem problem = problemException.getProblem();
-
-			Assert.assertEquals(expectedStatus, problem.getStatus());
-			Assert.assertEquals(expectedTitle, problem.getTitle());
-		}
-	}
-
-	private void _assertProblemException(
-			String expectedTitle, UnsafeRunnable<Exception> unsafeRunnable)
-		throws Exception {
-
-		_assertProblemException("BAD_REQUEST", expectedTitle, unsafeRunnable);
-	}
-
 	private void _assertPutSiteSitePageProblemException(
 			String expectedTitle, ServiceContext serviceContext,
 			Layout... layouts)
@@ -1308,8 +1304,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			String expectedTitle, SitePage sitePage)
 		throws Exception {
 
-		_assertProblemException(
-			expectedTitle,
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST", expectedTitle,
 			() -> sitePageResource.putSiteSitePage(
 				testGroup.getExternalReferenceCode(),
 				sitePage.getExternalReferenceCode(), false, sitePage));
@@ -1376,6 +1372,16 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		else {
 			_assertWidgetSitePage(layout, sitePage);
 		}
+	}
+
+	private void _assertStatus(Layout layout, SitePage.Status status)
+		throws Exception {
+
+		SitePage sitePage = sitePageResource.getSiteSitePage(
+			testGroup.getExternalReferenceCode(),
+			layout.getExternalReferenceCode());
+
+		Assert.assertEquals(status, sitePage.getStatus());
 	}
 
 	private void _assertTaxonomyCategoryBrief(
@@ -1522,6 +1528,57 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			layout.getExternalReferenceCode());
 
 		return _testPutSiteSitePage(sitePage, testGroup, sitePage);
+	}
+
+	private SitePage _getContentSitePageWithPageExperience(
+			String externalReferenceCode, String fragmentInstanceUUID,
+			String pageExperienceUUID)
+		throws Exception {
+
+		SitePage sitePage = _getRandomSitePage(
+			externalReferenceCode, null,
+			ServiceContextTestUtil.getServiceContext(
+				testGroup, TestPropsValues.getUserId()),
+			SitePage.Type.CONTENT_PAGE,
+			StringUtil.toLowerCase(RandomTestUtil.randomString()));
+
+		BasicFragmentInstancePageElementDefinition
+			basicFragmentInstancePageElementDefinition =
+				(BasicFragmentInstancePageElementDefinition)
+					PageElementsTestUtil.getPageElementDefinition(
+						PageElementDefinition.Type.BASIC_FRAGMENT,
+						testGroup.getGroupId());
+
+		FragmentInstance fragmentInstance =
+			basicFragmentInstancePageElementDefinition.getFragmentInstance();
+
+		fragmentInstance.setUuid(fragmentInstanceUUID);
+
+		PageElement pageElement = new PageElement();
+
+		pageElement.setExternalReferenceCode(RandomTestUtil::randomString);
+		pageElement.setPageElementDefinition(
+			basicFragmentInstancePageElementDefinition);
+		pageElement.setPageElements(new PageElement[0]);
+		pageElement.setPosition(0);
+
+		PageExperience pageExperience =
+			PageExperiencesTestUtil.getDefaultPageExperience(
+				RandomTestUtil.randomString(), new PageElement[] {pageElement},
+				externalReferenceCode, pageExperienceUUID);
+
+		ContentPageSpecification contentPageSpecification =
+			PageSpecificationsTestUtil.getContentPageSpecification(
+				externalReferenceCode, null, null, null, testGroup.getGroupId(),
+				PageSpecification.Status.APPROVED);
+
+		contentPageSpecification.setPageExperiences(
+			() -> new PageExperience[] {pageExperience});
+
+		sitePage.setPageSpecifications(
+			() -> new PageSpecification[] {contentPageSpecification});
+
+		return sitePage;
 	}
 
 	private CustomMetaTag[] _getCustomMetaTags() {
@@ -2111,44 +2168,65 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		};
 	}
 
+	private SitePageResource _getSitePageResource(Locale locale)
+		throws Exception {
+
+		User user = UserTestUtil.getAdminUser(testCompany.getCompanyId());
+
+		return _getSitePageResource(
+			locale, "pageSpecifications", user.getEmailAddress(),
+			PropsValues.DEFAULT_ADMIN_PASSWORD);
+	}
+
+	private SitePageResource _getSitePageResource(
+		Locale locale, String nestedFields, String userLogin,
+		String userPassword) {
+
+		SitePageResource.Builder builder = SitePageResource.builder(
+		).authentication(
+			userLogin, userPassword
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).locale(
+			locale
+		);
+
+		if (nestedFields != null) {
+			builder.parameters("nestedFields", nestedFields);
+		}
+
+		return builder.build();
+	}
+
 	private SitePageResource _getSitePageResource(String nestedFields)
 		throws Exception {
 
 		User user = UserTestUtil.getAdminUser(testCompany.getCompanyId());
 
 		return _getSitePageResource(
-			nestedFields, user.getEmailAddress(),
+			LocaleUtil.getDefault(), nestedFields, user.getEmailAddress(),
 			PropsValues.DEFAULT_ADMIN_PASSWORD);
 	}
 
 	private SitePageResource _getSitePageResource(
 		String userLogin, String userPassword) {
 
-		return SitePageResource.builder(
-		).authentication(
-			userLogin, userPassword
-		).endpoint(
-			testCompany.getVirtualHostname(),
-			PortalUtil.getPortalServerPort(false), "http"
-		).locale(
-			LocaleUtil.getDefault()
-		).build();
+		return _getSitePageResource(
+			LocaleUtil.getDefault(), null, userLogin, userPassword);
 	}
 
-	private SitePageResource _getSitePageResource(
-		String nestedFields, String userLogin, String userPassword) {
+	private SitePage _getSitePageWithFriendlyURLPath(String friendlyURLPath)
+		throws Exception {
 
-		return SitePageResource.builder(
-		).authentication(
-			userLogin, userPassword
-		).endpoint(
-			testCompany.getVirtualHostname(),
-			PortalUtil.getPortalServerPort(false), "http"
-		).locale(
-			LocaleUtil.getDefault()
-		).parameters(
-			"nestedFields", nestedFields
-		).build();
+		SitePage sitePage = _getRandomSitePage(SitePage.Type.WIDGET_PAGE);
+
+		sitePage.setFriendlyUrlPath_i18n(
+			() -> HashMapBuilder.put(
+				LocaleUtil.toBCP47LanguageId(LocaleUtil.US), friendlyURLPath
+			).build());
+
+		return sitePage;
 	}
 
 	private SitePage _getSitePageWithPageElements(PageElement[] pageElements)
@@ -2284,7 +2362,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		ContentPageSpecification publishedContentPageSpecification,
 		Set<Integer> publishedLayoutStatuses) {
 
-		BundleContext bundleContext = SystemBundleUtil.getBundleContext();
+		BundleContext bundleContext = BundleContextTestUtil.getBundleContext(
+			SitePageResourceTest.class);
 
 		return bundleContext.registerService(
 			ModelListener.class,
@@ -2567,6 +2646,38 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		Assert.assertEquals(0, page.getTotalCount());
 	}
 
+	private void _testGetSiteSitePageSitePagesPageWithPageSpecificationVersionsNestedField()
+		throws Exception {
+
+		Layout parentLayout = LayoutTestUtil.addTypePortletLayout(testGroup);
+
+		Layout childLayout = LayoutTestUtil.addTypeContentLayout(
+			testGroup, parentLayout.getPlid());
+
+		ContentLayoutTestUtil.publishLayout(
+			childLayout.fetchDraftLayout(), childLayout);
+
+		SitePageResource sitePageResource = _getSitePageResource(
+			"pageSpecificationVersions.pageSpecification");
+
+		Page<SitePage> sitePagesPage =
+			sitePageResource.getSiteSitePageSitePagesPage(
+				testGroup.getExternalReferenceCode(),
+				parentLayout.getExternalReferenceCode(), null,
+				Pagination.of(1, 10));
+
+		List<SitePage> sitePages = new ArrayList<>(sitePagesPage.getItems());
+
+		SitePage sitePage = sitePages.get(0);
+
+		_assertPageSpecificationVersions(
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				sitePage.getExternalReferenceCode(), testGroup.getGroupId()),
+			sitePage.getPageSpecificationVersions());
+
+		Assert.assertEquals(sitePages.toString(), 1, sitePages.size());
+	}
+
 	private void _testGetSiteSitePageSitePagesPageWithPermissions()
 		throws Exception {
 
@@ -2584,6 +2695,46 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		SitePage sitePage = page.fetchFirstItem();
 
 		Assert.assertTrue(ArrayUtil.isNotEmpty(sitePage.getPermissions()));
+	}
+
+	private void _testGetSiteSitePageSitePagesPageWithSiteTemplate()
+		throws Exception {
+
+		LayoutSetPrototype layoutSetPrototype =
+			LayoutTestUtil.addLayoutSetPrototype(RandomTestUtil.randomString());
+
+		Group group = layoutSetPrototype.getGroup();
+
+		Layout childLayout = LayoutTestUtil.addTypePortletLayout(group, true);
+		Layout parentLayout = LayoutTestUtil.addTypePortletLayout(group, true);
+
+		_layoutLocalService.updateParentLayoutId(
+			childLayout.getPlid(), parentLayout.getPlid());
+
+		try (PropsTemporarySwapper propsTemporarySwapper =
+				new PropsTemporarySwapper(
+					FeatureFlagConstants.getKey("LPD-38869"),
+					Boolean.FALSE.toString())) {
+
+			_assertExternalReferenceCodes(
+				Collections.singletonList(childLayout),
+				sitePageResource.getSiteSitePageSitePagesPage(
+					group.getExternalReferenceCode(),
+					parentLayout.getExternalReferenceCode(), null,
+					Pagination.of(1, 10)));
+
+			Layout layout = LayoutTestUtil.addTypePortletLayout(
+				testGroup, true);
+
+			ProblemExceptionTestUtil.assertProblemException(
+				"BAD_REQUEST",
+				"Feature flag LPD-38869 is disabled for company " +
+					testCompany.getCompanyId(),
+				() -> sitePageResource.getSiteSitePageSitePagesPage(
+					testGroup.getExternalReferenceCode(),
+					layout.getExternalReferenceCode(), null,
+					Pagination.of(1, 10)));
+		}
 	}
 
 	private void _testGetSiteSitePageSitePagesPageWithUnknownSitePageExternalReferenceCode()
@@ -2684,6 +2835,42 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			_assertExternalReferenceCodes(
 				Collections.singletonList(viewableLayout), page);
 		}
+	}
+
+	private void _testGetSiteSitePageStatus() throws Exception {
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				testGroup.getGroupId(), TestPropsValues.getUserId());
+
+		Layout layout = _addLayout(
+			LayoutConstants.TYPE_CONTENT, null, serviceContext);
+
+		_assertStatus(layout, SitePage.Status.DRAFT);
+
+		ContentLayoutTestUtil.publishLayout(layout.fetchDraftLayout(), layout);
+
+		_assertStatus(layout, SitePage.Status.APPROVED);
+
+		Layout draftLayout = layout.fetchDraftLayout();
+
+		draftLayout.setStatus(WorkflowConstants.STATUS_DRAFT);
+
+		_layoutLocalService.updateLayout(draftLayout);
+
+		_assertStatus(layout, SitePage.Status.DRAFT);
+
+		ContentLayoutTestUtil.publishLayout(layout.fetchDraftLayout(), layout);
+
+		_assertStatus(layout, SitePage.Status.APPROVED);
+
+		_assertStatus(
+			_addLayout(
+				LayoutConstants.TYPE_PORTLET,
+				UnicodePropertiesBuilder.put(
+					LayoutTypePortletConstants.LAYOUT_TEMPLATE_ID, "1_column"
+				).buildString(),
+				serviceContext),
+			SitePage.Status.APPROVED);
 	}
 
 	private void _testGetSiteSitePageWithDeletedOpenGraphImage(
@@ -2859,7 +3046,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		LayoutTestUtil.addTypePortletLayout(testGroup);
 
 		SitePageResource sitePageResource = _getSitePageResource(
-			"pageSpecificationVersions");
+			"pageSpecificationVersions.pageSpecification");
 
 		Page<SitePage> sitePagesPage = sitePageResource.getSiteSitePagesPage(
 			testGroup.getExternalReferenceCode(), null, false, null, null, null,
@@ -2871,6 +3058,38 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 					sitePage.getExternalReferenceCode(),
 					testGroup.getGroupId()),
 				sitePage.getPageSpecificationVersions());
+		}
+	}
+
+	private void _testGetSiteSitePagesPageWithSiteTemplate() throws Exception {
+		try (PropsTemporarySwapper propsTemporarySwapper =
+				new PropsTemporarySwapper(
+					FeatureFlagConstants.getKey("LPD-38869"),
+					Boolean.FALSE.toString())) {
+
+			LayoutSetPrototype layoutSetPrototype =
+				LayoutTestUtil.addLayoutSetPrototype(
+					RandomTestUtil.randomString());
+
+			Group group = layoutSetPrototype.getGroup();
+
+			Layout layout = LayoutTestUtil.addTypePortletLayout(group, true);
+
+			_assertExternalReferenceCodes(
+				Collections.singletonList(layout),
+				sitePageResource.getSiteSitePagesPage(
+					group.getExternalReferenceCode(), null, true, null, null,
+					"externalReferenceCode eq '" +
+						layout.getExternalReferenceCode() + "'",
+					Pagination.of(1, 10), null));
+
+			ProblemExceptionTestUtil.assertProblemException(
+				"BAD_REQUEST",
+				"Feature flag LPD-38869 is disabled for company " +
+					testCompany.getCompanyId(),
+				() -> sitePageResource.getSiteSitePagesPage(
+					testGroup.getExternalReferenceCode(), null, true, null,
+					null, null, Pagination.of(1, 10), null));
 		}
 	}
 
@@ -2902,7 +3121,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 		_assertSitePage(layout, sitePage);
 
-		_testPatchSiteSitePageWithFriendlyUrlPath(layout, sitePage);
+		_testPatchSiteSitePageWithFriendlyURLPath(layout, sitePage);
 
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext(
@@ -2999,7 +3218,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			});
 
 		_assertPatchSiteSitePageProblemException(
-			"The page type does not match the target page type",
+			"The site page type does not match the target site page type",
 			_getRandomSitePage(
 				sitePage.getExternalReferenceCode(), null, serviceContext,
 				_getRandomType(
@@ -3031,15 +3250,16 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		SitePageResource sitePageResource = _getSitePageResource(
 			"pageSpecifications");
 
-		_assertProblemException(
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
 			"A single content page specification cannot be applied to an " +
-				"existing page",
+				"existing content page",
 			() -> sitePageResource.patchSiteSitePage(
 				testGroup.getExternalReferenceCode(),
 				postSitePage.getExternalReferenceCode(), false, sitePage));
 	}
 
-	private void _testPatchSiteSitePageWithFriendlyUrlPath(
+	private void _testPatchSiteSitePageWithFriendlyURLPath(
 			Layout layout, SitePage sitePage)
 		throws Exception {
 
@@ -3559,8 +3779,10 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 				SitePage.Type.CONTENT_PAGE,
 				StringUtil.toLowerCase(RandomTestUtil.randomString())));
 
-		_assertProblemException(
-			"The private page setting does not match the target page's privacy",
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"The private page setting does not match the target site page's " +
+				"privacy",
 			() -> sitePageResource.postSiteSitePage(
 				testGroup.getExternalReferenceCode(), !privateLayout,
 				_getRandomSitePage(
@@ -3782,6 +4004,193 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			sitePageExternalReferenceCode, status);
 	}
 
+	private void _testPostSiteSitePageWithDuplicateFragmentInstanceUUID()
+		throws Exception {
+
+		String fragmentInstanceUUID = RandomTestUtil.randomString();
+		SitePageResource sitePageResource = _getSitePageResource(
+			"pageSpecifications");
+
+		sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getContentSitePageWithPageExperience(
+				RandomTestUtil.randomString(), fragmentInstanceUUID,
+				RandomTestUtil.randomString()));
+
+		SitePage sitePage = _getContentSitePageWithPageExperience(
+			RandomTestUtil.randomString(), fragmentInstanceUUID,
+			RandomTestUtil.randomString());
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"A fragment instance with UUID \"" + fragmentInstanceUUID +
+				"\" already exists",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+	}
+
+	private void _testPostSiteSitePageWithDuplicateFriendlyURLPath()
+		throws Exception {
+
+		String friendlyURLPath = _getRandomFriendlyURL();
+
+		sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getSitePageWithFriendlyURLPath(friendlyURLPath));
+
+		SitePage sitePage = _getSitePageWithFriendlyURLPath(friendlyURLPath);
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"CONFLICT", "The friendly URL is already in use",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+	}
+
+	private void _testPostSiteSitePageWithDuplicatePageExperienceUUID()
+		throws Exception {
+
+		String pageExperienceUUID = RandomTestUtil.randomString();
+		SitePageResource sitePageResource = _getSitePageResource(
+			"pageSpecifications");
+
+		sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getContentSitePageWithPageExperience(
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				pageExperienceUUID));
+
+		SitePage sitePage = _getContentSitePageWithPageExperience(
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			pageExperienceUUID);
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"A page experience with UUID \"" + pageExperienceUUID +
+				"\" already exists",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+	}
+
+	private void _testPostSiteSitePageWithDuplicateUUID() throws Exception {
+		SitePage postSitePage = sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getRandomSitePage(SitePage.Type.WIDGET_PAGE));
+
+		SitePage sitePage = _getRandomSitePage(
+			StringUtil.toLowerCase(RandomTestUtil.randomString()), null,
+			ServiceContextTestUtil.getServiceContext(
+				testGroup, TestPropsValues.getUserId()),
+			SitePage.Type.WIDGET_PAGE, postSitePage.getUuid());
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"A site page with UUID \"" + postSitePage.getUuid() +
+				"\" already exists",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+	}
+
+	private void _testPostSiteSitePageWithImportTask() throws Exception {
+		User user = UserTestUtil.getAdminUser(testCompany.getCompanyId());
+
+		ImportTaskResource importTaskResource = ImportTaskResource.builder(
+		).authentication(
+			user.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).parameters(
+			"siteExternalReferenceCode", testGroup.getExternalReferenceCode()
+		).build();
+
+		SitePage sitePage1 = _getRandomSitePage(SitePage.Type.WIDGET_PAGE);
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.batch.engine.internal." +
+					"BatchEngineImportTaskExecutorImpl",
+				LoggerTestUtil.ERROR)) {
+
+			SitePage sitePage2 = _getSitePageWithFriendlyURLPath(
+				"no-leading-slash");
+
+			ImportTask importTask = importTaskResource.postImportTask(
+				"com.liferay.headless.admin.site.dto.v1_0.SitePage", null, null,
+				null, "INSERT", null, null, "ON_ERROR_CONTINUE", null,
+				JSONUtil.putAll(
+					_jsonFactory.createJSONObject(sitePage1.toString()),
+					_jsonFactory.createJSONObject(sitePage2.toString())));
+
+			waitForFinish("COMPLETED", JSONUtil.put("id", importTask.getId()));
+
+			ImportTask completedImportTask = importTaskResource.getImportTask(
+				importTask.getId());
+
+			FailedItem[] failedItems = completedImportTask.getFailedItems();
+
+			FailedItem failedItem = failedItems[0];
+
+			Assert.assertEquals(
+				"The friendly URL must begin with a slash",
+				failedItem.getMessage());
+
+			Assert.assertEquals(
+				Arrays.toString(failedItems), 1, failedItems.length);
+		}
+
+		Assert.assertNotNull(
+			sitePageResource.getSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				sitePage1.getExternalReferenceCode()));
+	}
+
+	private void _testPostSiteSitePageWithInvalidFriendlyURLPath()
+		throws Exception {
+
+		_testPostSiteSitePageWithInvalidFriendlyURLPath(
+			"The friendly URL is too short", StringPool.FORWARD_SLASH);
+		_testPostSiteSitePageWithInvalidFriendlyURLPath(
+			"The friendly URL must begin with a slash", "no-leading-slash");
+		_testPostSiteSitePageWithInvalidFriendlyURLPath(
+			"The friendly URL must not contain adjacent slashes",
+			"/adjacent//slashes");
+		_testPostSiteSitePageWithInvalidFriendlyURLPath(
+			"The friendly URL must not end with a slash", "/trailing/");
+	}
+
+	private void _testPostSiteSitePageWithInvalidFriendlyURLPath(
+			String expectedTitle, String friendlyURLPath)
+		throws Exception {
+
+		SitePage sitePage = _getSitePageWithFriendlyURLPath(friendlyURLPath);
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST", expectedTitle,
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+	}
+
+	private void _testPostSiteSitePageWithInvalidSitemapPagePriority()
+		throws Exception {
+
+		SitePage sitePage = _getRandomSitePage(SitePage.Type.CONTENT_PAGE);
+
+		ContentPageSettings contentPageSettings =
+			(ContentPageSettings)sitePage.getPageSettings();
+
+		SEOSettings seoSettings = contentPageSettings.getSeoSettings();
+
+		SitemapSettings sitemapSettings = seoSettings.getSitemapSettings();
+
+		sitemapSettings.setPagePriority(RandomTestUtil.randomDouble() + 1);
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"pageSettings.seoSettings.sitemapSettings.pagePriority must be " +
+				"less than or equal to 1\n",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+	}
+
 	private void _testPostSiteSitePageWithPageElements() throws Exception {
 		PageElement[] pageElements = PageElementsTestUtil.getPageElements(
 			testGroup.getGroupId());
@@ -3836,13 +4245,10 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 				publishedContentPageSpecification, draftContentPageSpecification
 			});
 
-		_assertProblemException(
-			StringBundler.concat(
-				"Site page external reference code ",
-				sitePage.getExternalReferenceCode(),
-				" does not match published page specification external ",
-				"reference code ",
-				publishedContentPageSpecification.getExternalReferenceCode()),
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"The published page specification's external reference code does " +
+				"not match the site page's external reference code",
 			() -> sitePageResource.postSiteSitePage(
 				testGroup.getExternalReferenceCode(), false, sitePage));
 	}
@@ -4018,6 +4424,61 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		}
 	}
 
+	private void _testPostSiteSitePageWithReservedFriendlyURLPath()
+		throws Exception {
+
+		SitePage sitePage1 = _getSitePageWithFriendlyURLPath("/12345");
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"CONFLICT", "The friendly URL conflicts with the page ID \"12345\"",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage1));
+
+		SitePage sitePage2 = _getSitePageWithFriendlyURLPath(
+			"/reserved/-/keyword");
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"CONFLICT",
+			"The friendly URL conflicts with the reserved keyword \"/-/\"",
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage2));
+	}
+
+	private void _testPostSiteSitePageWithSiteTemplate() throws Exception {
+		try (PropsTemporarySwapper propsTemporarySwapper =
+				new PropsTemporarySwapper(
+					FeatureFlagConstants.getKey("LPD-38869"),
+					Boolean.FALSE.toString())) {
+
+			LayoutSetPrototype layoutSetPrototype =
+				LayoutTestUtil.addLayoutSetPrototype(
+					RandomTestUtil.randomString());
+
+			Group group = layoutSetPrototype.getGroup();
+
+			SitePage sitePage = sitePageResource.postSiteSitePage(
+				group.getExternalReferenceCode(), true,
+				_getRandomSitePage(
+					ServiceContextTestUtil.getServiceContext(
+						group, TestPropsValues.getUserId()),
+					SitePage.Type.CONTENT_PAGE));
+
+			Layout layout =
+				_layoutLocalService.getLayoutByExternalReferenceCode(
+					sitePage.getExternalReferenceCode(), group.getGroupId());
+
+			Assert.assertTrue(layout.isPrivateLayout());
+
+			ProblemExceptionTestUtil.assertProblemException(
+				"BAD_REQUEST",
+				"Feature flag LPD-38869 is disabled for company " +
+					testCompany.getCompanyId(),
+				() -> sitePageResource.postSiteSitePage(
+					testGroup.getExternalReferenceCode(), true,
+					_getRandomSitePage(SitePage.Type.CONTENT_PAGE)));
+		}
+	}
+
 	private void _testPostSiteSitePageWithWidgetPageSettings()
 		throws Exception {
 
@@ -4095,13 +4556,13 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			String message = logEntry.getMessage();
 
 			Assert.assertTrue(message.contains("LayoutPageTemplateEntry"));
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 
 		_testPostSiteSitePage(_getRandomSitePageWithWidgetPageTemplate(true));
@@ -4219,12 +4680,12 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			putSitePage);
 
 		String expectedTitle =
-			"The page type does not match the target page type";
+			"The site page type does not match the target site page type";
 
 		if (privateLayout) {
 			expectedTitle =
-				"The private page setting does not match the target page's " +
-					"privacy";
+				"The private page setting does not match the target site " +
+					"page's privacy";
 		}
 
 		_assertPutSiteSitePageProblemException(
@@ -4291,7 +4752,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_layoutLockManager.getLock(draftLayout, user.getUserId());
 
 		SitePageResource sitePageResource = _getSitePageResource(
-			"pageSpecifications", user.getEmailAddress(), password);
+			LocaleUtil.getDefault(), "pageSpecifications",
+			user.getEmailAddress(), password);
 
 		SitePage sitePage = sitePageResource.getSiteSitePage(
 			testGroup.getExternalReferenceCode(),
@@ -4333,13 +4795,13 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			_fragmentEntryLinkLocalService.getFragmentEntryLinksByPlid(
 				testGroup.getGroupId(), layout.getPlid());
 
-		Assert.assertEquals(
-			fragmentEntryLinks.toString(), 1, fragmentEntryLinks.size());
-
 		FragmentEntryLink fragmentEntryLink = fragmentEntryLinks.get(0);
 
 		_fragmentEntryLinkCache.putFragmentEntryLinkContent(
 			RandomTestUtil.randomString(), fragmentEntryLink, locale);
+
+		Assert.assertEquals(
+			fragmentEntryLinks.toString(), 1, fragmentEntryLinks.size());
 
 		SitePageResource sitePageResource = _getSitePageResource(
 			"pageSpecifications");
@@ -4410,9 +4872,10 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		getSitePage.setPageSpecifications(
 			() -> new PageSpecification[] {pageSpecifications[0]});
 
-		_assertProblemException(
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
 			"A single content page specification cannot be applied to an " +
-				"existing page",
+				"existing content page",
 			() -> sitePageResource.putSiteSitePage(
 				testGroup.getExternalReferenceCode(),
 				sitePageExternalReferenceCode, false, getSitePage));
@@ -4449,6 +4912,76 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			portletId,
 			layout.getTypeSettingsProperty(
 				LayoutTypePortletConstants.DEFAULT_ASSET_PUBLISHER_PORTLET_ID));
+	}
+
+	private void _testPutSiteSitePageWithDuplicatePageExperienceUUID()
+		throws Exception {
+
+		String pageExperienceUUID = RandomTestUtil.randomString();
+		SitePageResource sitePageResource = _getSitePageResource(
+			"pageSpecifications");
+
+		sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getContentSitePageWithPageExperience(
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				pageExperienceUUID));
+
+		String externalReferenceCode = RandomTestUtil.randomString();
+
+		sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getContentSitePageWithPageExperience(
+				externalReferenceCode, RandomTestUtil.randomString(),
+				RandomTestUtil.randomString()));
+
+		SitePage sitePage = sitePageResource.getSiteSitePage(
+			testGroup.getExternalReferenceCode(), externalReferenceCode);
+
+		for (PageSpecification pageSpecification :
+				sitePage.getPageSpecifications()) {
+
+			ContentPageSpecification contentPageSpecification =
+				(ContentPageSpecification)pageSpecification;
+
+			for (PageExperience pageExperience :
+					contentPageSpecification.getPageExperiences()) {
+
+				pageExperience.setUuid(pageExperienceUUID);
+			}
+		}
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"A page experience with UUID \"" + pageExperienceUUID +
+				"\" already exists",
+			() -> sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(), externalReferenceCode,
+				false, sitePage));
+	}
+
+	private void _testPutSiteSitePageWithDuplicateUUID() throws Exception {
+		SitePage postSitePage = sitePageResource.postSiteSitePage(
+			testGroup.getExternalReferenceCode(), false,
+			_getRandomSitePage(SitePage.Type.WIDGET_PAGE));
+
+		SitePage sitePage = _getRandomSitePage(
+			StringUtil.toLowerCase(RandomTestUtil.randomString()), null,
+			ServiceContextTestUtil.getServiceContext(
+				testGroup, TestPropsValues.getUserId()),
+			SitePage.Type.WIDGET_PAGE, postSitePage.getUuid());
+
+		Layout layout = _createEmptyLayout(sitePage);
+
+		ProblemExceptionTestUtil.assertProblemException(
+			"BAD_REQUEST",
+			"A site page with UUID \"" + postSitePage.getUuid() +
+				"\" already exists",
+			() -> sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				sitePage.getExternalReferenceCode(), false, sitePage));
+
+		_layoutLocalService.deleteLayout(layout);
 	}
 
 	private void _testPutSiteSitePageWithEmptyLayout() throws Exception {
@@ -4508,9 +5041,14 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 					putSitePage.getPageSpecifications()));
 
 		_testPutSiteSitePageWithEmptyLayoutAndLayoutTypeException(
-			_getRandomSitePage(SitePage.Type.EMBEDDED_PAGE));
+			_getRandomSitePage(SitePage.Type.EMBEDDED_PAGE),
+			_getSitePageResource("pageSpecifications"));
 		_testPutSiteSitePageWithEmptyLayoutAndLayoutTypeException(
-			_getRandomSitePage(SitePage.Type.LINK_TO_URL_PAGE));
+			_getRandomSitePage(SitePage.Type.EMBEDDED_PAGE),
+			_getSitePageResource(LocaleUtil.SPAIN));
+		_testPutSiteSitePageWithEmptyLayoutAndLayoutTypeException(
+			_getRandomSitePage(SitePage.Type.LINK_TO_URL_PAGE),
+			_getSitePageResource("pageSpecifications"));
 	}
 
 	private void _testPutSiteSitePageWithEmptyLayout(
@@ -4544,23 +5082,15 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 	}
 
 	private void _testPutSiteSitePageWithEmptyLayoutAndLayoutTypeException(
-			SitePage sitePage)
+			SitePage sitePage, SitePageResource sitePageResource)
 		throws Exception {
-
-		SitePageResource sitePageResource = _getSitePageResource(
-			"pageSpecifications");
 
 		Layout layout = _createEmptyLayout(sitePage);
 
-		_assertProblemException(
+		ProblemExceptionTestUtil.assertProblemException(
 			"CONFLICT",
-			_language.format(
-				LocaleUtil.getDefault(),
-				"an-empty-page-cannot-be-converted-to-x",
-				_language.get(
-					LocaleUtil.getDefault(),
-					"layout.types." +
-						_externalToInternalValuesMap.get(sitePage.getType()))),
+			"An empty site page cannot be converted to type \"" +
+				sitePage.getType() + "\"",
 			() -> sitePageResource.putSiteSitePage(
 				testGroup.getExternalReferenceCode(),
 				sitePage.getExternalReferenceCode(), false, sitePage));
@@ -4590,13 +5120,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 		pageSettings.setPriority(0);
 
-		_assertProblemException(
-			"CONFLICT",
-			_language.format(
-				LocaleUtil.getDefault(), "the-first-page-cannot-be-of-type-x",
-				_language.get(
-					LocaleUtil.getDefault(),
-					"layout.types." + LayoutConstants.TYPE_NODE)),
+		ProblemExceptionTestUtil.assertProblemException(
+			"CONFLICT", "The first site page cannot be of type \"PageSetPage\"",
 			() -> sitePageResource.putSiteSitePage(
 				testGroup.getExternalReferenceCode(),
 				sitePage.getExternalReferenceCode(), layout.isPrivateLayout(),
@@ -4737,12 +5262,12 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			testGroup.getExternalReferenceCode(),
 			importedLayout.getExternalReferenceCode(), false, sitePage);
 
-		Map<String, String> friendlyUrlPathI18n =
+		Map<String, String> friendlyURLPathI18n =
 			importedSitePage.getFriendlyUrlPath_i18n();
 
 		Assert.assertEquals(
 			friendlyURL,
-			friendlyUrlPathI18n.get(
+			friendlyURLPathI18n.get(
 				LocaleUtil.toBCP47LanguageId(LocaleUtil.US)));
 
 		layout = _updateFriendlyURL(
@@ -4912,10 +5437,6 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		TaxonomyCategoryBrief[] putTaxonomyCategoryBriefs =
 			putSitePage.getTaxonomyCategoryBriefs();
 
-		Assert.assertEquals(
-			Arrays.toString(putTaxonomyCategoryBriefs), 1,
-			putTaxonomyCategoryBriefs.length);
-
 		TaxonomyCategoryBrief putTaxonomyCategoryBrief =
 			putTaxonomyCategoryBriefs[0];
 
@@ -4929,6 +5450,10 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			taxonomyCategoryBrief3.getTaxonomyCategoryExternalReferenceCode(),
 			putTaxonomyCategoryBrief.
 				getTaxonomyCategoryExternalReferenceCode());
+
+		Assert.assertEquals(
+			Arrays.toString(putTaxonomyCategoryBriefs), 1,
+			putTaxonomyCategoryBriefs.length);
 	}
 
 	private void _testPutSiteSitePageWithPageElements() throws Exception {
@@ -5468,6 +5993,46 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			});
 	}
 
+	private void _testPutSiteSitePageWithSiteTemplate() throws Exception {
+		try (PropsTemporarySwapper propsTemporarySwapper =
+				new PropsTemporarySwapper(
+					FeatureFlagConstants.getKey("LPD-38869"),
+					Boolean.FALSE.toString())) {
+
+			LayoutSetPrototype layoutSetPrototype =
+				LayoutTestUtil.addLayoutSetPrototype(
+					RandomTestUtil.randomString());
+
+			Group group = layoutSetPrototype.getGroup();
+
+			SitePage randomSitePage = _getRandomSitePage(
+				ServiceContextTestUtil.getServiceContext(
+					group, TestPropsValues.getUserId()),
+				SitePage.Type.CONTENT_PAGE);
+
+			sitePageResource.putSiteSitePage(
+				group.getExternalReferenceCode(),
+				randomSitePage.getExternalReferenceCode(), true,
+				randomSitePage);
+
+			Layout layout =
+				_layoutLocalService.getLayoutByExternalReferenceCode(
+					randomSitePage.getExternalReferenceCode(),
+					group.getGroupId());
+
+			Assert.assertTrue(layout.isPrivateLayout());
+
+			ProblemExceptionTestUtil.assertProblemException(
+				"BAD_REQUEST",
+				"Feature flag LPD-38869 is disabled for company " +
+					testCompany.getCompanyId(),
+				() -> sitePageResource.putSiteSitePage(
+					testGroup.getExternalReferenceCode(),
+					randomSitePage.getExternalReferenceCode(), true,
+					randomSitePage));
+		}
+	}
+
 	private void _testPutSiteSitePageWithStagingImport(
 			ServiceContext serviceContext)
 		throws Exception {
@@ -5487,6 +6052,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 		_testPutSiteSitePageWithStagingImportByAnotherUser(serviceContext);
 		_testPutSiteSitePageWithStagingImportWithLastImportUser(serviceContext);
+		_testPutSiteSitePageWithStagingImportWithLayoutUUID();
 	}
 
 	private void _testPutSiteSitePageWithStagingImport(
@@ -5563,15 +6129,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_userLocalService.updatePassword(
 			user.getUserId(), password, password, false, true);
 
-		SitePageResource userSitePageResource = SitePageResource.builder(
-		).authentication(
-			user.getEmailAddress(), password
-		).endpoint(
-			testCompany.getVirtualHostname(),
-			PortalUtil.getPortalServerPort(false), "http"
-		).locale(
-			LocaleUtil.getDefault()
-		).build();
+		SitePageResource userSitePageResource = _getSitePageResource(
+			user.getEmailAddress(), password);
 
 		SitePage sitePage = sitePageResource.postSiteSitePage(
 			testGroup.getExternalReferenceCode(), false,
@@ -5645,6 +6204,51 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		Assert.assertEquals(
 			lastImportUser.getUuid(),
 			layout.getTypeSettingsProperty("last-import-user-uuid"));
+	}
+
+	private void _testPutSiteSitePageWithStagingImportWithLayoutUUID()
+		throws Exception {
+
+		Layout stagingLayout = LayoutTestUtil.addTypePortletLayout(
+			irrelevantGroup);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				testGroup.getGroupId(), TestPropsValues.getUserId());
+
+		serviceContext.setUuid(stagingLayout.getUuid());
+
+		Layout liveLayout = _layoutLocalService.addLayout(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			testGroup.getGroupId(), false,
+			LayoutConstants.DEFAULT_PARENT_LAYOUT_ID, 0, 0,
+			stagingLayout.getNameMap(), Collections.emptyMap(),
+			Collections.emptyMap(), Collections.emptyMap(),
+			Collections.emptyMap(), LayoutConstants.TYPE_PORTLET, null, false,
+			false, stagingLayout.getFriendlyURLMap(), null, serviceContext);
+
+		SitePage sitePage = sitePageResource.getSiteSitePage(
+			irrelevantGroup.getExternalReferenceCode(),
+			stagingLayout.getExternalReferenceCode());
+
+		try (SafeCloseable safeCloseable1 =
+				_setExportImportThreadLocalWithSafeCloseable(
+					"_layoutImportInProcess", true);
+			SafeCloseable safeCloseable2 =
+				_setExportImportThreadLocalWithSafeCloseable(
+					"_layoutStagingInProcess", true)) {
+
+			sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				sitePage.getExternalReferenceCode(), false, sitePage);
+		}
+
+		Layout importedLiveLayout =
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				stagingLayout.getExternalReferenceCode(),
+				testGroup.getGroupId());
+
+		Assert.assertEquals(liveLayout.getPlid(), importedLiveLayout.getPlid());
 	}
 
 	private void _testPutSiteSitePageWithWidgetPageSettings() throws Exception {
@@ -5931,12 +6535,6 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			FileUtil.getBytes(getClass(), "dependencies/liferay.jpg"));
 	}
 
-	private static final Map<SitePage.Type, String>
-		_externalToInternalValuesMap = HashMapBuilder.put(
-			SitePage.Type.EMBEDDED_PAGE, LayoutConstants.TYPE_EMBEDDED
-		).put(
-			SitePage.Type.LINK_TO_URL_PAGE, LayoutConstants.TYPE_URL
-		).build();
 	private static final List<SitePage.Type> _types = Arrays.asList(
 		SitePage.Type.CONTENT_PAGE, SitePage.Type.WIDGET_PAGE);
 
@@ -5972,9 +6570,6 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 	@Inject
 	private JSONFactory _jsonFactory;
-
-	@Inject
-	private Language _language;
 
 	@Inject
 	private LayoutContentVersionLocalService _layoutContentVersionLocalService;

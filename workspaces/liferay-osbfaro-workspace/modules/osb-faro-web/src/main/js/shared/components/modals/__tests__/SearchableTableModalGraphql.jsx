@@ -7,17 +7,13 @@ import {
 	getMapResultToProps,
 	mapPropsToOptions
 } from 'segment/segment-editor/dynamic/mappers/dxp-entity-bag-mapper';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {noop, range} from 'lodash';
 import {Provider} from 'react-redux';
 import {render, screen, waitFor} from '@testing-library/react';
-import {Routes} from 'shared/util/router';
 import {useModal} from '@clayui/modal';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
 import {waitForModal} from 'test/render-modal';
-
-jest.unmock('react-dom');
 
 const COLUMNS = [
 	{
@@ -76,18 +72,9 @@ const DefaultComponent = ({
 	...props
 }) => (
 	<Provider store={mockStore()}>
-		<MemoryRouter initialEntries={['/workspace/23/settings/data-source']}>
-			<RouterRoutes>
-				<Route
-					element={
-						<MockedProvider addTypename={false} mocks={mocks}>
-							<TestModal {...defaultProps} {...props} />
-						</MockedProvider>
-					}
-					path={`${Routes.SETTINGS_DATA_SOURCE_LIST}/*`}
-				/>
-			</RouterRoutes>
-		</MemoryRouter>
+		<MockedProvider addTypename={false} mocks={mocks}>
+			<TestModal {...defaultProps} {...props} />
+		</MockedProvider>
 	</Provider>
 );
 
@@ -110,7 +97,7 @@ describe('SearchableTableModalGraphql', () => {
 		await waitForLoadingToBeRemoved(document.body);
 
 		expect(document.querySelector('.modal-title')).toHaveTextContent(
-			'Custom Title'
+			/custom title/i
 		);
 	});
 
@@ -121,11 +108,9 @@ describe('SearchableTableModalGraphql', () => {
 
 		await waitForLoadingToBeRemoved();
 
-		await waitFor(() => {
-			expect(
-				screen.getByText('Custom Submit Message')
-			).toBeInTheDocument();
-		});
+		expect(
+			await screen.findByText('Custom Submit Message')
+		).toBeInTheDocument();
 	});
 
 	it('should render with preselected items', async () => {

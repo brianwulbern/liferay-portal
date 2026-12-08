@@ -8,18 +8,8 @@ import {MockedProvider} from '@apollo/client/testing';
 import {mockEventDefinitionReq} from 'test/graphql-data';
 import {Provider} from 'react-redux';
 import {fireEvent, render, screen} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
 import {waitForLoading} from 'test/helpers';
-
-jest.unmock('react-dom');
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		eventId: '0',
-		groupId: '23'
-	})
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 describe('Event View page', () => {
 	it('should render', async () => {
@@ -44,9 +34,9 @@ describe('Event View page', () => {
 							)
 						]}
 					>
-						<MemoryRouter>
+						<WorkspacePage params={{eventId: '0'}}>
 							<View eventId='0' groupId='23' />
-						</MemoryRouter>
+						</WorkspacePage>
 					</MockedProvider>
 				</Provider>
 			</ApolloProvider>
@@ -73,9 +63,9 @@ describe('Event View page', () => {
 							mockEventDefinitionReq(definition, {id: '0'})
 						]}
 					>
-						<MemoryRouter>
+						<WorkspacePage params={{eventId: '0'}}>
 							<View eventId='0' groupId='23' />
-						</MemoryRouter>
+						</WorkspacePage>
 					</MockedProvider>
 				</Provider>
 			</ApolloProvider>
@@ -85,7 +75,7 @@ describe('Event View page', () => {
 
 		expect(screen.queryByRole('dialog')).toBeNull();
 
-		fireEvent.click(screen.getByText('Edit'));
+		fireEvent.click(screen.getByText(/^edit$/i));
 
 		expect(await screen.findByRole('dialog')).toBeInTheDocument();
 		expect(

@@ -12,159 +12,33 @@ $configuration[0] as $configuration
 | {
 	"service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol": "TCP",
 	"service.beta.kubernetes.io/aws-load-balancer-manage-backend-security-group-rules": "false",
-	"service.beta.kubernetes.io/aws-load-balancer-scheme": "internet-facing",
 	"service.beta.kubernetes.io/aws-load-balancer-type": "nlb"
 } as $operator_service_annotations
 | {
-	platformComponents: {
-		values: {
-			argoWorkflows: {
-				gateway: {
-					envoyProxy: {
-						serviceAnnotations: $operator_service_annotations
-					}
-				}
-			},
-			argocd: {
-				gateway: {
-					envoyProxy: {
-						serviceAnnotations: $operator_service_annotations
-					}
-				}
-			},
-			clusterSecretStore: {
-				enabled: true,
-				name: ($deployment_context.deploymentName + "-secret-store"),
-				provider: $outputs.cluster_secret_store_provider.value
-			},
-			deploymentContext: $deployment_context,
-			gateway: {
-				envoyProxy: {
-					serviceAnnotations: {
-						"service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags": "DeploymentName=\($deployment_context.deploymentName)",
-						"service.beta.kubernetes.io/aws-load-balancer-attributes": "load_balancing.cross_zone.enabled=true",
-						"service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol": "TCP",
-						"service.beta.kubernetes.io/aws-load-balancer-manage-backend-security-group-rules": "false",
-						"service.beta.kubernetes.io/aws-load-balancer-nlb-target-type": "ip",
-						"service.beta.kubernetes.io/aws-load-balancer-scheme": "internet-facing",
-						"service.beta.kubernetes.io/aws-load-balancer-target-group-attributes": "proxy_protocol_v2.enabled=true",
-						"service.beta.kubernetes.io/aws-load-balancer-type": "external"
-					}
-				}
-			},
-			infrastructure: {
-				parameters: [
-					{
-						name: "gateway.clientTrafficPolicySpec.enableProxyProtocol",
-						value: "true"
-					},
-					{
-						name: "persistence.storageClassName",
-						value: "gp3"
-					},
-					{
-						name: "search.supportedEngines",
-						value: "{elasticsearch,opensearch}"
-					}
-				]
-			},
-			liferay: {
-				parameters: [
-					{
-						name: "\($values_prefix)marketplace.csi.volumeHandle",
-						value: $marketplace_volume_handle
-					},
-					{
-						name: "\($values_prefix)networkPolicy.cluster.kubernetesEndpointCidrs",
-						value: ($kubernetes_endpoint_cidrs | join(","))
-					}
-				]
-				+ (
-					if $prometheus_workspace_id == "" then
-						[]
-					else
-						[
-							{
-								name: "\($values_prefix)autoscaling.keda.prometheusTriggerMetadata.awsRegion",
-								value: $deployment_context.region
-							},
-							{
-								name: "\($values_prefix)autoscaling.keda.prometheusTriggerMetadata.serverAddress",
-								value: ($outputs.prometheus_workspace_endpoint.value | rtrimstr("/"))
-							}
-						]
-					end),
-				valuesPrefix: $values_prefix
-			},
-			networkPolicy: {
-				apiServerSources: [
-					$kubernetes_endpoint_cidrs[]
-					| {
-						ipBlock: {
-							cidr: .
+	platformBaseConfig: {
+		clusterSecretStore: {
+			provider: $outputs.cluster_secret_store_provider.value
+		},
+		platformComponents: {
+			values: ({
+				argoWorkflows: {
+					gateway: {
+						envoyProxy: {
+							serviceAnnotations: $operator_service_annotations
 						}
 					}
-				]
-			},
-			observability: (
-				if $prometheus_workspace_id == "" then
-					{}
-				else
-					{
-						enabled: true,
-						parameters: [
-							{
-								name: "alloy.enabled",
-								value: "true"
-							},
-							{
-								name: "alloy.iam.awsRoleArn",
-								value: $outputs.alloy_role_arn.value
-							},
-							{
-								name: "alloy.scrape.cloudwatchRDS.enabled",
-								value: "true"
-							},
-							{
-								name: "alloy.scrape.rdsExporter.enabled",
-								value: "true"
-							},
-							{
-								name: "aws.ampWorkspaceID",
-								value: $prometheus_workspace_id
-							},
-							{
-								name: "aws.ampWorkspaceURL",
-								value: $outputs.prometheus_workspace_endpoint.value
-							},
-							{
-								name: "aws.region",
-								value: $deployment_context.region
-							},
-							{
-								name: "cloudProvider",
-								value: "aws"
-							},
-							{
-								name: "grafana-alloy.namespaceOverride",
-								value: "observability"
-							},
-							{
-								name: "grafana.serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn",
-								value: $outputs.grafana_role_arn.value
-							},
-							{
-								name: "rdsExporter.enabled",
-								value: "true"
-							},
-							{
-								name: "rdsExporter.iam.awsRoleArn",
-								value: $outputs.rds_exporter_role_arn.value
-							}
-						]
+				},
+				argocd: {
+					gateway: {
+						envoyProxy: {
+							serviceAnnotations: $operator_service_annotations
+						}
 					}
-				end),
-			operatorApplications: ({
+				},
+				database: {
+					engine: $configuration.setup.database.engine
+				},
+				deploymentContext: $deployment_context,
 				dxpOperator: {
 					values: {
 						marketplace: {
@@ -177,14 +51,35 @@ $configuration[0] as $configuration
 						}
 					}
 				},
-				externalSecrets: {
-					values: {
-						serviceAccount: {
-							annotations: {
-								"eks.amazonaws.com/role-arn": $outputs.external_secrets_role_arn.value
-							}
+				envoyProxyDefaults: {
+					serviceAnnotations: {
+						"service.beta.kubernetes.io/aws-load-balancer-scheme": "internet-facing"
+					}
+				},
+				gateway: {
+					envoyProxy: {
+						serviceAnnotations: {
+							"service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags": "DeploymentName=\($deployment_context.deploymentName)",
+							"service.beta.kubernetes.io/aws-load-balancer-attributes": "load_balancing.cross_zone.enabled=true",
+							"service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol": "TCP",
+							"service.beta.kubernetes.io/aws-load-balancer-manage-backend-security-group-rules": "false",
+							"service.beta.kubernetes.io/aws-load-balancer-nlb-target-type": "ip",
+							"service.beta.kubernetes.io/aws-load-balancer-target-group-attributes": "proxy_protocol_v2.enabled=true",
+							"service.beta.kubernetes.io/aws-load-balancer-type": "external"
 						}
 					}
+				},
+				infrastructure: {
+					parameters: [
+						{
+							name: "gateway.clientTrafficPolicySpec.enableProxyProtocol",
+							value: "true"
+						},
+						{
+							name: "search.supportedEngines",
+							value: "{elasticsearch,opensearch}"
+						}
+					]
 				},
 				keda: (
 					($outputs.keda_role_arn.value // "") as $role_arn
@@ -204,6 +99,104 @@ $configuration[0] as $configuration
 									}
 								}
 							}
+						}
+					end),
+				liferay: {
+					parameters: [
+						{
+							name: "\($values_prefix)marketplace.csi.volumeHandle",
+							value: $marketplace_volume_handle
+						},
+						{
+							name: "\($values_prefix)networkPolicy.cluster.kubernetesEndpointCidrs",
+							value: ($kubernetes_endpoint_cidrs | join(","))
+						}
+					]
+					+ (
+						if $prometheus_workspace_id == "" then
+							[]
+						else
+							[
+								{
+									name: "\($values_prefix)autoscaling.keda.prometheusTriggerMetadata.awsRegion",
+									value: $deployment_context.region
+								},
+								{
+									name: "\($values_prefix)autoscaling.keda.prometheusTriggerMetadata.serverAddress",
+									value: ($outputs.prometheus_workspace_endpoint.value | rtrimstr("/"))
+								}
+							]
+						end),
+					valuesPrefix: $values_prefix
+				},
+				networkPolicy: {
+					apiServerSources: {
+						"kubernetes-endpoints": [
+							$kubernetes_endpoint_cidrs[]
+							| {
+								ipBlock: {
+									cidr: .
+								}
+							}
+						]
+					}
+				},
+				observability: (
+					if $prometheus_workspace_id == "" then
+						{}
+					else
+						{
+							enabled: true,
+							parameters: [
+								{
+									name: "alloy.enabled",
+									value: "true"
+								},
+								{
+									name: "alloy.iam.awsRoleArn",
+									value: $outputs.alloy_role_arn.value
+								},
+								{
+									name: "alloy.scrape.cloudwatchRDS.enabled",
+									value: "true"
+								},
+								{
+									name: "alloy.scrape.rdsExporter.enabled",
+									value: "true"
+								},
+								{
+									name: "aws.ampWorkspaceID",
+									value: $prometheus_workspace_id
+								},
+								{
+									name: "aws.ampWorkspaceURL",
+									value: $outputs.prometheus_workspace_endpoint.value
+								},
+								{
+									name: "aws.region",
+									value: $deployment_context.region
+								},
+								{
+									name: "cloudProvider",
+									value: "aws"
+								},
+								{
+									name: "grafana-alloy.namespaceOverride",
+									value: "observability"
+								},
+								{
+									name: "grafana.serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn",
+									value: $outputs.grafana_role_arn.value
+								},
+								{
+									name: "rdsExporter.enabled",
+									value: "true"
+								},
+								{
+									name: "rdsExporter.iam.awsRoleArn",
+									value: $outputs.rds_exporter_role_arn.value
+								}
+							]
 						}
 					end)
 			} + (
@@ -226,8 +219,18 @@ $configuration[0] as $configuration
 							}
 						}
 					}
-				end))
+				end)
+			)
+		}
+	},
+	platformBaseOperators: {
+		"external-secrets": {
+			serviceAccount: {
+				annotations: {
+					"eks.amazonaws.com/role-arn": $outputs.external_secrets_role_arn.value
+				}
+			}
 		}
 	}
 }
-| platform_values($configuration; "liferay-aws-infrastructure-provider"; $liferay_chart_name)
+| bootstrap_values($configuration; "liferay-aws-infrastructure-provider"; $liferay_chart_name)

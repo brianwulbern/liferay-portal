@@ -2,14 +2,6 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
 
-function export_database_engine {
-	local configuration_json_file="${1}"
-
-	TF_VAR_database_engine=$(jq --raw-output '.setup.database.engine // error("setup.database.engine is missing")' "${configuration_json_file}")
-
-	export TF_VAR_database_engine
-}
-
 function get_remote_backend {
 	local configuration_json_file="${1}"
 
@@ -85,6 +77,7 @@ function validate_config_json {
 
 	local required_keys=(
 		".deployment_name"
+		".gitops.repository.url"
 		".region"
 		".subscription_id"
 		".tenant_id"
@@ -96,6 +89,13 @@ function validate_config_json {
 			".tfstate.container_name"
 			".tfstate.resource_group_name"
 			".tfstate.storage_account_name"
+		)
+	fi
+
+	if jq --exit-status ".argocd.gateway" "${configuration_json_file}" &> /dev/null
+	then
+		required_keys+=(
+			".argocd.gateway.hostname"
 		)
 	fi
 

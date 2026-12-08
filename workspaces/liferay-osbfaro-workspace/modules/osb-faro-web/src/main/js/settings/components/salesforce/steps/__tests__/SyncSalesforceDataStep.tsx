@@ -3,13 +3,7 @@ import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {fromJS} from 'immutable';
 import {SyncSalesforceDataStep} from '../SyncSalesforceDataStep';
 import {updateSalesforce} from 'shared/api/data-source';
-
-jest.unmock('react-dom');
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({groupId: '23'}),
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('settings/components/base-page/WizardPageContext', () => ({
 	useWizardPage: () => ({
@@ -36,16 +30,17 @@ const getCheckboxes = () =>
 describe('SyncSalesforceDataStep', () => {
 	it('renders the campaigns item checked and disabled without a synced count', () => {
 		render(
-			<SyncSalesforceDataStep onNext={jest.fn()} onPrev={jest.fn()} />
+			<SyncSalesforceDataStep onNext={jest.fn()} onPrev={jest.fn()} />,
+			{wrapper: WorkspacePage}
 		);
 
-		expect(screen.getByText('Campaigns')).toBeTruthy();
+		expect(screen.getByText(/^campaigns$/i)).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Represents fields from the Campaign and Campaign Members objects within Salesforce.'
+				/^represents fields from the campaign and campaign members objects within salesforce\.$/i
 			)
-		).toBeTruthy();
-		expect(screen.queryByText(/Items Synced/i)).toBeNull();
+		).toBeInTheDocument();
+		expect(screen.queryByText(/items synced/i)).toBeNull();
 
 		const checkboxes = getCheckboxes();
 
@@ -57,7 +52,9 @@ describe('SyncSalesforceDataStep', () => {
 	it('keeps saving the accounts and individuals selection', async () => {
 		const onNext = jest.fn();
 
-		render(<SyncSalesforceDataStep onNext={onNext} onPrev={jest.fn()} />);
+		render(<SyncSalesforceDataStep onNext={onNext} onPrev={jest.fn()} />, {
+			wrapper: WorkspacePage,
+		});
 
 		const checkboxes = getCheckboxes();
 
@@ -69,7 +66,7 @@ describe('SyncSalesforceDataStep', () => {
 		expect(checkboxes[0].checked).toBe(false);
 		expect(checkboxes[2].checked).toBe(true);
 
-		fireEvent.click(screen.getByText('Continue'));
+		fireEvent.click(screen.getByText(/^continue$/i));
 
 		await waitFor(() => expect(onNext).toHaveBeenCalled());
 

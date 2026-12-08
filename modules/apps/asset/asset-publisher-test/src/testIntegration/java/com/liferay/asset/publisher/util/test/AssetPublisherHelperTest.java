@@ -15,11 +15,14 @@ import com.liferay.asset.list.constants.AssetListEntryTypeConstants;
 import com.liferay.asset.list.model.AssetListEntry;
 import com.liferay.asset.list.service.AssetListEntryAudienceEntryRelLocalService;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
+import com.liferay.asset.publisher.constants.AssetPublisherPortletKeys;
 import com.liferay.asset.publisher.test.util.AssetPublisherTestUtil;
 import com.liferay.asset.publisher.util.AssetEntryResult;
 import com.liferay.asset.publisher.util.AssetPublisherHelper;
 import com.liferay.asset.publisher.util.AssetQueryRule;
 import com.liferay.asset.test.util.AssetTestUtil;
+import com.liferay.audiences.model.AudiencesEntry;
+import com.liferay.audiences.service.AudiencesEntryLocalService;
 import com.liferay.blogs.model.BlogsEntry;
 import com.liferay.blogs.service.BlogsEntryLocalService;
 import com.liferay.info.pagination.InfoPage;
@@ -29,9 +32,11 @@ import com.liferay.journal.test.util.JournalTestUtil;
 import com.liferay.layout.page.template.constants.LayoutPageTemplateEntryTypeConstants;
 import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryService;
+import com.liferay.layout.page.template.test.util.DisplayPageTemplateTestUtil;
 import com.liferay.layout.page.template.test.util.LayoutPageTemplateTestUtil;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.test.util.ConfigurationTestUtil;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
@@ -47,6 +52,8 @@ import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.LayoutPrototypeLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionRequest;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletRenderRequest;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletRenderResponse;
 import com.liferay.portal.kernel.test.portlet.MockPortletPreferences;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
@@ -55,12 +62,15 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
+import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.URLCodec;
+import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.kernel.view.count.ViewCountManager;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
+import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -150,10 +160,11 @@ public class AssetPublisherHelperTest {
 		long[] assetCategoryIds = _assetPublisherHelper.getAssetCategoryIds(
 			portletPreferences);
 
-		Assert.assertEquals(
-			Arrays.toString(assetCategoryIds), 2, assetCategoryIds.length);
 		Assert.assertEquals(assetCategoryId1, assetCategoryIds[0]);
 		Assert.assertEquals(assetCategoryId2, assetCategoryIds[1]);
+
+		Assert.assertEquals(
+			Arrays.toString(assetCategoryIds), 2, assetCategoryIds.length);
 	}
 
 	@Test
@@ -171,9 +182,10 @@ public class AssetPublisherHelperTest {
 		long[] assetCategoryIds = _assetPublisherHelper.getAssetCategoryIds(
 			portletPreferences);
 
+		Assert.assertEquals(assetCategoryId, assetCategoryIds[0]);
+
 		Assert.assertEquals(
 			Arrays.toString(assetCategoryIds), 1, assetCategoryIds.length);
-		Assert.assertEquals(assetCategoryId, assetCategoryIds[0]);
 	}
 
 	@Test
@@ -216,9 +228,10 @@ public class AssetPublisherHelperTest {
 		long[] assetCategoryIds = _assetPublisherHelper.getAssetCategoryIds(
 			portletPreferences);
 
+		Assert.assertEquals(assetCategoryId, assetCategoryIds[0]);
+
 		Assert.assertEquals(
 			Arrays.toString(assetCategoryIds), 1, assetCategoryIds.length);
-		Assert.assertEquals(assetCategoryId, assetCategoryIds[0]);
 	}
 
 	@Test
@@ -320,7 +333,9 @@ public class AssetPublisherHelperTest {
 
 		AssetEntry assetEntry = _addAssetEntry();
 
-		String audienceEntryERC = RandomTestUtil.randomString();
+		AudiencesEntry audiencesEntry = _addAudiencesEntry();
+
+		String audienceEntryERC = audiencesEntry.getExternalReferenceCode();
 
 		PortletPreferences portletPreferences = _getPortletPreferences(
 			assetEntry, _addAssetEntry(), audienceEntryERC);
@@ -330,7 +345,12 @@ public class AssetPublisherHelperTest {
 			_getAssetEntries(audienceEntryERC, portletPreferences));
 	}
 
-	@FeatureFlag("LPD-109242")
+	@FeatureFlags(
+		featureFlags = {
+			@FeatureFlag("LPD-109242"),
+			@FeatureFlag(enable = false, value = "LPD-78863")
+		}
+	)
 	@Test
 	public void testGetAssetEntriesForManualCollectionWithAudienceEntryWhenFeatureFlagIsEnabled()
 		throws Exception {
@@ -338,7 +358,9 @@ public class AssetPublisherHelperTest {
 		AssetEntry assetEntry1 = _addAssetEntry();
 		AssetEntry assetEntry2 = _addAssetEntry();
 
-		String audienceEntryERC = RandomTestUtil.randomString();
+		AudiencesEntry audiencesEntry = _addAudiencesEntry();
+
+		String audienceEntryERC = audiencesEntry.getExternalReferenceCode();
 
 		PortletPreferences portletPreferences = _getPortletPreferences(
 			assetEntry1, assetEntry2, audienceEntryERC);
@@ -444,9 +466,10 @@ public class AssetPublisherHelperTest {
 		String[] assetTagNames = _assetPublisherHelper.getAssetTagNames(
 			portletPreferences);
 
+		Assert.assertEquals(assetTagName, assetTagNames[0]);
+
 		Assert.assertEquals(
 			Arrays.toString(assetTagNames), 1, assetTagNames.length);
-		Assert.assertEquals(assetTagName, assetTagNames[0]);
 	}
 
 	@Test
@@ -465,10 +488,11 @@ public class AssetPublisherHelperTest {
 		String[] assetTagNames = _assetPublisherHelper.getAssetTagNames(
 			portletPreferences);
 
-		Assert.assertEquals(
-			Arrays.toString(assetTagNames), 2, assetTagNames.length);
 		Assert.assertEquals(assetTagName1, assetTagNames[0]);
 		Assert.assertEquals(assetTagName2, assetTagNames[1]);
+
+		Assert.assertEquals(
+			Arrays.toString(assetTagNames), 2, assetTagNames.length);
 	}
 
 	@Test
@@ -485,9 +509,10 @@ public class AssetPublisherHelperTest {
 		String[] assetTagNames = _assetPublisherHelper.getAssetTagNames(
 			portletPreferences);
 
+		Assert.assertEquals(assetTagName, assetTagNames[0]);
+
 		Assert.assertEquals(
 			Arrays.toString(assetTagNames), 1, assetTagNames.length);
-		Assert.assertEquals(assetTagName, assetTagNames[0]);
 	}
 
 	@Test
@@ -584,6 +609,55 @@ public class AssetPublisherHelperTest {
 
 		Assert.assertEquals(
 			Arrays.toString(assetTagNames), 0, assetTagNames.length);
+	}
+
+	@Test
+	public void testGetAssetViewURLWithNestedRedirect() throws Exception {
+		JournalArticle journalArticle = JournalTestUtil.addArticleWithWorkflow(
+			_group1.getGroupId(), true);
+
+		DisplayPageTemplateTestUtil.addDisplayPageTemplate(
+			_group1.getGroupId(),
+			_portal.getClassNameId(JournalArticle.class.getName()),
+			journalArticle.getDDMStructureKey(), true,
+			WorkflowConstants.STATUS_APPROVED);
+
+		String currentURL =
+			"/web/" + RandomTestUtil.randomString() + "?param=value";
+		String previousRedirect = URLCodec.encodeURL(
+			StringBundler.concat(
+				"/web/", RandomTestUtil.randomString(), "?redirect=",
+				URLCodec.encodeURL("/web/" + RandomTestUtil.randomString())));
+
+		String nestedRedirectURL = StringBundler.concat(
+			currentURL, "&redirect=", previousRedirect, "&_",
+			AssetPublisherPortletKeys.ASSET_PUBLISHER, "_INSTANCE_",
+			RandomTestUtil.randomString(), "_redirect=", previousRedirect, "&_",
+			AssetPublisherPortletKeys.ASSET_PUBLISHER, "_INSTANCE_",
+			RandomTestUtil.randomString(), "_redirect=", previousRedirect);
+
+		MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
+			new MockLiferayPortletRenderRequest();
+
+		mockLiferayPortletRenderRequest.setAttribute(
+			WebKeys.CURRENT_URL, nestedRedirectURL);
+		mockLiferayPortletRenderRequest.setAttribute(
+			WebKeys.THEME_DISPLAY,
+			ContentLayoutTestUtil.getThemeDisplay(
+				_companyLocalService.getCompany(TestPropsValues.getCompanyId()),
+				_group1, LayoutTestUtil.addTypeContentLayout(_group1)));
+
+		AssetEntry assetEntry = _assetEntryLocalService.getEntry(
+			JournalArticle.class.getName(),
+			journalArticle.getResourcePrimKey());
+
+		Assert.assertEquals(
+			URLCodec.encodeURL(currentURL),
+			HttpComponentsUtil.getParameter(
+				_assetPublisherHelper.getAssetViewURL(
+					mockLiferayPortletRenderRequest,
+					new MockLiferayPortletRenderResponse(), assetEntry, true),
+				"redirect", false));
 	}
 
 	@Test
@@ -853,6 +927,13 @@ public class AssetPublisherHelperTest {
 			BlogsEntry.class.getName(), blogsEntry.getEntryId());
 	}
 
+	private AudiencesEntry _addAudiencesEntry() throws Exception {
+		return _audiencesEntryLocalService.addAudiencesEntry(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			"{\"conjunction\": \"AND\", \"rules\": []}",
+			RandomTestUtil.randomString(), null);
+	}
+
 	private void _checkAssetEntryResults(
 		List<AssetEntryResult> assetEntryResults, long[] classPKs) {
 
@@ -954,6 +1035,9 @@ public class AssetPublisherHelperTest {
 
 	@Inject
 	private AssetPublisherHelper _assetPublisherHelper;
+
+	@Inject
+	private AudiencesEntryLocalService _audiencesEntryLocalService;
 
 	@Inject
 	private BlogsEntryLocalService _blogsEntryLocalService;

@@ -183,13 +183,13 @@
 			</library>
 			<library>
 				<file-name>com.liferay.comment.sanitizer.jar!owasp-java-html-sanitizer.jar</file-name>
-				<version>20211018.2</version>
+				<version>20261110.1</version>
 				<project-name>OWASP Java HTML Sanitizer</project-name>
 				<project-url>https://owasp.org</project-url>
 				<licenses>
 					<license>
-						<license-name>Apache License, Version 2.0</license-name>
-						<license-url>http://www.apache.org/licenses/LICENSE-2.0.txt</license-url>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>https://opensource.org/licenses/BSD-2-Clause</license-url>
 					</license>
 				</licenses>
 			</library>
@@ -331,18 +331,6 @@
 					<license>
 						<license-name>PayPal SDK License</license-name>
 						<license-url>https://github.com/paypal/Checkout-Java-SDK/blob/master/LICENSE</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
-				<file-name>com.liferay.commerce.payment.method.paypal.jar!json.jar</file-name>
-				<version>20231013</version>
-				<project-name>JSON in Java</project-name>
-				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
-				<licenses>
-					<license>
-						<license-name>Public Domain</license-name>
-						<license-url>https://github.com/stleary/JSON-java/blob/master/LICENSE</license-url>
 					</license>
 				</licenses>
 			</library>
@@ -628,7 +616,7 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.diff.impl.jar!html5diff.jar</file-name>
+				<file-name>com.liferay.diff.api.jar!html5diff.jar</file-name>
 				<version>1.4.5</version>
 				<project-name>HTML5Diff</project-name>
 				<project-url>https://github.com/SchweizerischeBundesbahnen/html5diff</project-url>
@@ -640,7 +628,7 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.diff.impl.jar!java-diff.jar</file-name>
+				<file-name>com.liferay.diff.api.jar!java-diff.jar</file-name>
 				<version>1.1</version>
 				<project-name>Java Diff</project-name>
 				<project-url>http://incava.org/projects/java/java-diff/</project-url>
@@ -652,7 +640,7 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.diff.impl.jar!neko-htmlunit.jar</file-name>
+				<file-name>com.liferay.diff.api.jar!neko-htmlunit.jar</file-name>
 				<version>4.21.0</version>
 				<project-name>HtmlUnit NekoHtml</project-name>
 				<project-url>https://www.htmlunit.org</project-url>
@@ -746,7 +734,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.document.library.google.docs.jar!org.freemarker.jar</file-name>
-				<version>2.3.33.LIFERAY-PATCHED-6</version>
+				<version>2.3.33.LIFERAY-PATCHED-7</version>
 				<project-name>org.freemarker.freemarker</project-name>
 				<licenses>
 					<license>
@@ -1318,18 +1306,6 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.frontend.js.loader.modules.extender.jar!json.jar</file-name>
-				<version>20231013</version>
-				<project-name>JSON in Java</project-name>
-				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
-				<licenses>
-					<license>
-						<license-name>Public Domain</license-name>
-						<license-url>https://github.com/stleary/JSON-java/blob/master/LICENSE</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
 				<file-name>com.liferay.frontend.js.loader.modules.extender.jar!npm-semver.jar</file-name>
 				<version>1.0.0</version>
 				<project-name>com.github.yuchi#npm-semver;1.0.0</project-name>
@@ -1742,6 +1718,149 @@
 				</licenses>
 			</library>
 			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-ext-emoji.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java extension for emoji shortcuts</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-html2md-converter.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java HTML to Markdown extensible converter</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-ast.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java ast utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-builder.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java builder utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-collection.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java collection utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-data.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java data utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-dependency.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java dependency utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-format.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java format utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-html.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java html utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-misc.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java misc utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-sequence.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java sequence utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark-util-visitor.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java visitor utilities</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
+				<file-name>com.liferay.layout.markdown.converter.impl.jar!flexmark.jar</file-name>
+				<version>0.62.2</version>
+				<project-name>flexmark-java core</project-name>
+				<licenses>
+					<license>
+						<license-name>BSD 2-Clause License</license-name>
+						<license-url>http://opensource.org/licenses/BSD-2-Clause</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
 				<file-name>com.liferay.mail.outlook.auth.connector.provider.jar!msal4j.jar</file-name>
 				<version>1.16.2</version>
 				<project-name>msal4j</project-name>
@@ -1988,6 +2107,18 @@
 				</licenses>
 			</library>
 			<library>
+				<file-name>com.liferay.object.test.util.jar!jsonassert.jar</file-name>
+				<version>1.2.3</version>
+				<project-name>JSONassert</project-name>
+				<project-url>http://github.com/skyscreamer/yoga</project-url>
+				<licenses>
+					<license>
+						<license-name>The Apache Software License, Version 2.0</license-name>
+						<license-url>http://www.apache.org/licenses/LICENSE-2.0.txt</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
 				<file-name>com.liferay.portal.cache.ehcache.impl.jar!ehcache.jar</file-name>
 				<version>3.10.8</version>
 				<project-name>Ehcache 3</project-name>
@@ -2064,18 +2195,6 @@
 					<license>
 						<license-name>The Apache Software License, Version 2.0</license-name>
 						<license-url>http://www.apache.org/licenses/LICENSE-2.0.txt</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
-				<file-name>com.liferay.portal.json.validator.jar!json.jar</file-name>
-				<version>20231013</version>
-				<project-name>JSON in Java</project-name>
-				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
-				<licenses>
-					<license>
-						<license-name>Public Domain</license-name>
-						<license-url>https://github.com/stleary/JSON-java/blob/master/LICENSE</license-url>
 					</license>
 				</licenses>
 			</library>
@@ -2968,8 +3087,8 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.search.elasticsearch8.impl.jar!elasticsearch-cli.jar</file-name>
-				<version>8.19.23</version>
-				<project-name>org.elasticsearch#cli;8.19.23</project-name>
+				<version>8.19.26</version>
+				<project-name>org.elasticsearch#cli;8.19.26</project-name>
 				<project-url>https://github.com/elastic/elasticsearch</project-url>
 				<licenses>
 					<license>
@@ -2980,8 +3099,8 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.search.elasticsearch8.impl.jar!elasticsearch-core.jar</file-name>
-				<version>8.19.23</version>
-				<project-name>org.elasticsearch#core;8.19.23</project-name>
+				<version>8.19.26</version>
+				<project-name>org.elasticsearch#core;8.19.26</project-name>
 				<project-url>https://github.com/elastic/elasticsearch</project-url>
 				<licenses>
 					<license>
@@ -2992,7 +3111,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.search.elasticsearch8.impl.jar!elasticsearch-java.jar</file-name>
-				<version>8.19.23</version>
+				<version>8.19.26</version>
 				<project-name>Elasticsearch Java API Client</project-name>
 				<project-url>https://github.com/elastic/elasticsearch-java/</project-url>
 				<licenses>
@@ -3004,8 +3123,8 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.search.elasticsearch8.impl.jar!elasticsearch-rest-client.jar</file-name>
-				<version>8.19.23</version>
-				<project-name>org.elasticsearch.client#rest;8.19.23</project-name>
+				<version>8.19.26</version>
+				<project-name>org.elasticsearch.client#rest;8.19.26</project-name>
 				<project-url>https://github.com/elastic/elasticsearch</project-url>
 				<licenses>
 					<license>
@@ -3016,8 +3135,8 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.search.elasticsearch8.impl.jar!elasticsearch-x-content.jar</file-name>
-				<version>8.19.23</version>
-				<project-name>org.elasticsearch#x-content;8.19.23</project-name>
+				<version>8.19.26</version>
+				<project-name>org.elasticsearch#x-content;8.19.26</project-name>
 				<project-url>https://github.com/elastic/elasticsearch</project-url>
 				<licenses>
 					<license>
@@ -3028,8 +3147,8 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.search.elasticsearch8.impl.jar!elasticsearch.jar</file-name>
-				<version>8.19.23</version>
-				<project-name>org.elasticsearch#server;8.19.23</project-name>
+				<version>8.19.26</version>
+				<project-name>org.elasticsearch#server;8.19.26</project-name>
 				<project-url>https://github.com/elastic/elasticsearch</project-url>
 				<licenses>
 					<license>
@@ -3276,7 +3395,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.security.antisamy.jar!batik-constants.jar</file-name>
-				<version>1.16</version>
+				<version>1.20</version>
 				<project-name>org.apache.xmlgraphics:batik-constants</project-name>
 				<licenses>
 					<license>
@@ -3287,7 +3406,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.security.antisamy.jar!batik-css.jar</file-name>
-				<version>1.16</version>
+				<version>1.20</version>
 				<project-name>org.apache.xmlgraphics:batik-css</project-name>
 				<licenses>
 					<license>
@@ -3298,7 +3417,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.security.antisamy.jar!batik-i18n.jar</file-name>
-				<version>1.16</version>
+				<version>1.20</version>
 				<project-name>org.apache.xmlgraphics:batik-i18n</project-name>
 				<licenses>
 					<license>
@@ -3309,7 +3428,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.security.antisamy.jar!batik-util.jar</file-name>
-				<version>1.16</version>
+				<version>1.20</version>
 				<project-name>org.apache.xmlgraphics:batik-util</project-name>
 				<licenses>
 					<license>
@@ -3384,18 +3503,6 @@
 					<license>
 						<license-name>The Apache Software License, Version 2.0</license-name>
 						<license-url>http://www.apache.org/licenses/LICENSE-2.0.txt</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
-				<file-name>com.liferay.portal.security.audit.test.util.jar!json.jar</file-name>
-				<version>20231013</version>
-				<project-name>JSON in Java</project-name>
-				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
-				<licenses>
-					<license>
-						<license-name>Public Domain</license-name>
-						<license-url>https://github.com/stleary/JSON-java/blob/master/LICENSE</license-url>
 					</license>
 				</licenses>
 			</library>
@@ -4286,7 +4393,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.template.freemarker.jar!org.freemarker.jar</file-name>
-				<version>2.3.33.LIFERAY-PATCHED-6</version>
+				<version>2.3.33.LIFERAY-PATCHED-7</version>
 				<project-name>org.freemarker.freemarker</project-name>
 				<licenses>
 					<license>
@@ -4319,7 +4426,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.tika.jar!apache-mime4j-core.jar</file-name>
-				<version>0.8.14</version>
+				<version>0.8.15</version>
 				<project-name>Apache James :: Mime4j :: Core</project-name>
 				<project-url>https://www.apache.org/</project-url>
 				<licenses>
@@ -4331,7 +4438,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.tika.jar!apache-mime4j-dom.jar</file-name>
-				<version>0.8.14</version>
+				<version>0.8.15</version>
 				<project-name>Apache James :: Mime4j :: DOM</project-name>
 				<project-url>https://www.apache.org/</project-url>
 				<licenses>
@@ -4808,12 +4915,13 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.tools.db.migration.importer.jar!mariadb-java-client.jar</file-name>
-				<version>3.5.10</version>
+				<version>3.5.11</version>
 				<project-name>mariadb-java-client</project-name>
 				<project-url>https://mariadb.com/kb/en/mariadb/about-mariadb-connector-j/</project-url>
 				<licenses>
 					<license>
 						<license-name>LGPL-2.1-or-later</license-name>
+						<license-url>https://spdx.org/licenses/LGPL-2.1-or-later.html</license-url>
 					</license>
 				</licenses>
 			</library>
@@ -4830,7 +4938,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.portal.tools.db.migration.importer.jar!postgresql.jar</file-name>
-				<version>42.7.14</version>
+				<version>42.7.15</version>
 				<project-name>PostgreSQL JDBC Driver</project-name>
 				<project-url>https://jdbc.postgresql.org/</project-url>
 				<licenses>
@@ -4913,18 +5021,6 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.portal.tools.db.partition.migration.validator.jar!json.jar</file-name>
-				<version>20231013</version>
-				<project-name>JSON in Java</project-name>
-				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
-				<licenses>
-					<license>
-						<license-name>Public Domain</license-name>
-						<license-url>https://github.com/stleary/JSON-java/blob/master/LICENSE</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
 				<file-name>com.liferay.portal.tools.db.partition.migration.validator.jar!log4j-api.jar</file-name>
 				<version>2.26.1</version>
 				<project-name>Apache Log4j API</project-name>
@@ -4960,8 +5056,19 @@
 				</licenses>
 			</library>
 			<library>
+				<file-name>com.liferay.portal.tools.db.partition.migration.validator.jar!org.json.jar</file-name>
+				<version>20260814.LIFERAY-PATCHED-1</version>
+				<project-name>JSON in Java</project-name>
+				<licenses>
+					<license>
+						<license-name>LGPL 2.1</license-name>
+						<license-url>http://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt</license-url>
+					</license>
+				</licenses>
+			</library>
+			<library>
 				<file-name>com.liferay.portal.tools.db.partition.migration.validator.jar!postgresql.jar</file-name>
-				<version>42.7.14</version>
+				<version>42.7.15</version>
 				<project-name>PostgreSQL JDBC Driver</project-name>
 				<project-url>https://jdbc.postgresql.org/</project-url>
 				<licenses>
@@ -5248,18 +5355,6 @@
 					<license>
 						<license-name>Apache License, Version 2.0</license-name>
 						<license-url>https://www.apache.org/licenses/LICENSE-2.0</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
-				<file-name>com.liferay.portal.workflow.kaleo.service.jar!json.jar</file-name>
-				<version>20231013</version>
-				<project-name>JSON in Java</project-name>
-				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
-				<licenses>
-					<license>
-						<license-name>Public Domain</license-name>
-						<license-url>https://github.com/stleary/JSON-java/blob/master/LICENSE</license-url>
 					</license>
 				</licenses>
 			</library>
@@ -6181,7 +6276,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.shared.dependencies.guava.jar!guava.jar</file-name>
-				<version>32.0.1-jre</version>
+				<version>33.8.0-jre</version>
 				<project-name>Guava: Google Core Libraries for Java</project-name>
 				<project-url>https://github.com/google/guava/</project-url>
 				<licenses>
@@ -6239,7 +6334,7 @@
 			</library>
 			<library>
 				<file-name>com.liferay.shared.dependencies.io.grpc.jar!conscrypt-openjdk-uber.jar</file-name>
-				<version>2.5.2</version>
+				<version>2.10.0</version>
 				<project-name>org.conscrypt:conscrypt-openjdk-uber</project-name>
 				<project-url>https://conscrypt.org/</project-url>
 				<licenses>
@@ -8241,7 +8336,7 @@
 			</library>
 			<library>
 				<file-name>lib/development/freemarker.jar</file-name>
-				<version>2.3.33.LIFERAY-PATCHED-6</version>
+				<version>2.3.33.LIFERAY-PATCHED-7</version>
 				<project-name>FreeMarker</project-name>
 				<project-url>http://www.freemarker.org</project-url>
 				<licenses>
@@ -8253,7 +8348,7 @@
 			</library>
 			<library>
 				<file-name>lib/development/guava.jar</file-name>
-				<version>32.0.1-jre</version>
+				<version>33.8.0-jre</version>
 				<project-name>Guava</project-name>
 				<project-url>https://opensource.google.com/projects/guava</project-url>
 				<licenses>
@@ -8519,7 +8614,7 @@
 			</library>
 			<library>
 				<file-name>lib/development/mariadb.jar</file-name>
-				<version>3.5.10</version>
+				<version>3.5.11</version>
 				<project-name>MariaDB Connector/J</project-name>
 				<project-url>https://downloads.mariadb.org/connector-java</project-url>
 				<licenses>
@@ -8663,7 +8758,7 @@
 			</library>
 			<library>
 				<file-name>lib/development/postgresql.jar</file-name>
-				<version>42.7.14</version>
+				<version>42.7.15</version>
 				<project-name>PostgreSQL JDBC Driver</project-name>
 				<project-url>http://jdbc.postgresql.org</project-url>
 				<licenses>
@@ -9202,7 +9297,7 @@
 			</library>
 			<library>
 				<file-name>lib/portal/json-java.jar</file-name>
-				<version>20231013.LIFERAY-PATCHED-1</version>
+				<version>20260814.LIFERAY-PATCHED-1</version>
 				<project-name>JSON in Java</project-name>
 				<project-url>https://github.com/douglascrockford/JSON-java</project-url>
 				<licenses>

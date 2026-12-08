@@ -14,13 +14,14 @@ import com.liferay.exportimport.constants.ExportImportConstants;
 import com.liferay.exportimport.controller.PortletExportController;
 import com.liferay.exportimport.internal.data.handler.BatchEnginePortletDataHandler;
 import com.liferay.exportimport.internal.lar.PermissionExporter;
+import com.liferay.exportimport.internal.lar.RemoteStagingGroupExporter;
 import com.liferay.exportimport.kernel.controller.ExportImportController;
 import com.liferay.exportimport.kernel.exception.ExportImportIOException;
 import com.liferay.exportimport.kernel.exception.LayoutImportException;
 import com.liferay.exportimport.kernel.lar.ExportImportDateUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportHelper;
 import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
-import com.liferay.exportimport.kernel.lar.ExportImportProcessCallbackRegistry;
+import com.liferay.exportimport.kernel.lar.ExportImportProcessCallbackUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.exportimport.kernel.lar.ManifestSummary;
 import com.liferay.exportimport.kernel.lar.PortletDataContext;
@@ -38,6 +39,7 @@ import com.liferay.exportimport.portlet.element.handler.PortletElementHandler;
 import com.liferay.exportimport.portlet.element.handler.PortletElementHandlerFactory;
 import com.liferay.exportimport.portlet.preferences.processor.Capability;
 import com.liferay.exportimport.portlet.preferences.processor.ExportImportPortletPreferencesProcessor;
+import com.liferay.exportimport.portlet.preferences.processor.ExportImportPortletPreferencesProcessorHelper;
 import com.liferay.exportimport.portlet.preferences.processor.ExportImportPortletPreferencesProcessorRegistryUtil;
 import com.liferay.layout.admin.constants.LayoutAdminPortletKeys;
 import com.liferay.petra.string.CharPool;
@@ -702,7 +704,7 @@ public class PortletExportControllerImpl implements PortletExportController {
 			DateRange adjustedDateRange = new DateRange(
 				portletLastPublishDate, portletDataContext.getEndDate());
 
-			_exportImportProcessCallbackRegistry.registerCallback(
+			ExportImportProcessCallbackUtil.registerCallback(
 				portletDataContext.getExportImportProcessId(),
 				new UpdatePortletLastPublishDateCallable(
 					adjustedDateRange, portletDataContext.getEndDate(),
@@ -863,6 +865,15 @@ public class PortletExportControllerImpl implements PortletExportController {
 				"company-group-external-reference-code",
 				companyGroup.getExternalReferenceCode());
 		}
+
+		RemoteStagingGroupExporter remoteStagingGroupExporter =
+			new RemoteStagingGroupExporter(
+				_exportImportPortletPreferencesProcessorHelper,
+				_groupLocalService);
+
+		remoteStagingGroupExporter.addGroupExternalReferenceCodeMappingsElement(
+			_groupLocalService.getGroup(portletDataContext.getGroupId()),
+			headerElement);
 
 		headerElement.addAttribute("group-id", String.valueOf(scopeGroupId));
 		headerElement.addAttribute(
@@ -1406,8 +1417,8 @@ public class PortletExportControllerImpl implements PortletExportController {
 	private ExportImportLifecycleManager _exportImportLifecycleManager;
 
 	@Reference
-	private ExportImportProcessCallbackRegistry
-		_exportImportProcessCallbackRegistry;
+	private ExportImportPortletPreferencesProcessorHelper
+		_exportImportPortletPreferencesProcessorHelper;
 
 	@Reference
 	private GroupLocalService _groupLocalService;

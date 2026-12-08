@@ -34,6 +34,8 @@ Five principles run through everything:
 - Lead sibling uppercase `static final` constants (the `_SCREAMING_SNAKE_CASE` form, not lowercase fields like `_xyz`) with the shared category and order each name general to specific, so the set sorts together and reads as a family: distinct members are `_ANIMAL_HORSE` and `_ANIMAL_ZEBRA`, not `_HORSE_ANIMAL` beside `_ANIMAL_ZEBRA`; number interchangeable members off the stem (`_HORSE_1`, `_HORSE_2`). [108]
 - Name a lone `int` index `index` [109], a map entry loop variable `entry` with its parts `key` and `value` [110], and a lambda parameter after the value it stands for rather than a single letter [113].
 - A method that returns a collection takes the plural, `getFoos` [111]; paired methods differ only by the operation noun and share every qualifier, `getFoosByGroupIds` beside `getFoosCountByGroupIds` [112]; and the noun before `Count` is plural, `itemsCount` [114].
+- Separate the words of a shell script name with underscores, `wait_for_bar.sh` and not `wait-for-bar.sh`; only `workspaces/**/scripts/bootstrap/post-start.sh` keeps its hyphen. [115]
+- Name a variable of a fully qualified type after the type alone in a class where no method holds a variable of the same simple name, `importUpload` beside the `ImportUpload` DTO the class only returns; once any method does, prefix that type in every method of the class with its origin, `serviceBuilder` only for a Service Builder entity and otherwise its package, as in `kernelComment` or `oDataFilter`. [116]
 - Taste: use the precise domain verb (`delete`, not `remove`, for a database deletion). Drop a qualifier the context already implies, but add one when it is needed to tell two instances apart. Encode the real type in the suffix where it adds clarity (`...Page`, `...JSON`); a collection takes the plural, and an `...Array` or `...List` suffix is only for telling an array and a list of the same content apart within a class. The aim is a name that tells the reader exactly what the value is, with nothing redundant and nothing missing.
 
 ## Ordering and declaration
@@ -80,6 +82,7 @@ Simplicity never outranks safety: when the two trade off, choose the safer form.
 
 - Place a test in its subject's package: a unit test at `xyz.BarTest` for source `xyz.Bar`, an integration test at `xyz.test.BarTest` for the same source. [604]
 - Consolidating trivial parallel test methods is a judgment call: fold many trivial variants into one method, but a few well named scenario methods are fine. [601]
+- Call a test helper once per value instead of looping over an array or collection literal of cases. [609]
 - Name a test method `test` plus the method it tests, keeping its `is` or `has` prefix (`testIsQuotaExceeded`, not `testQuotaExceeded`). [603]
 - Randomize any test value you do not assert on, an exception message or JSON value included; keep a literal only for a value the test checks. [602]
 - In a `*ResourceTest` that extends a generated `Base*ResourceTestCase`, override every base test method with `@Override @Test`, call `super.testX()` first, and add new scenarios as private `_testX*` helpers called from the override. A new top-level `@Test` method whose name does not match a base test is a violation. [605]
@@ -105,6 +108,7 @@ Simplicity never outranks safety: when the two trade off, choose the safer form.
 
 ## General coding
 
+- Never name a real customer or third party organization in code, test data, configuration, comments, or documentation; use Liferay's own names or reserved example values such as `example.com`. [003]
 - In runtime logic, prefer an exact check over a loose one — `equals`, not a substring `contains`; a partial check in a test is fine. [901]
 - Do not end a URL or path with a trailing slash. [902]
 - Do not end a file with a trailing newline; the source formatter strips it, so the `\ No newline at end of file` marker in a diff is the expected state. [908]

@@ -19,7 +19,6 @@ import com.liferay.commerce.exception.CommerceShipmentItemQuantityException;
 import com.liferay.commerce.exception.DuplicateCommerceShipmentExternalReferenceCodeException;
 import com.liferay.commerce.exception.NoSuchOrderException;
 import com.liferay.commerce.exception.NoSuchShipmentItemException;
-import com.liferay.commerce.helper.CommerceShippingHelper;
 import com.liferay.commerce.inventory.model.CommerceInventoryWarehouse;
 import com.liferay.commerce.model.CommerceOrder;
 import com.liferay.commerce.model.CommerceOrderItem;
@@ -46,9 +45,11 @@ import com.liferay.commerce.service.CommerceShipmentLocalService;
 import com.liferay.commerce.shipment.test.util.CommerceShipmentTestUtil;
 import com.liferay.commerce.tax.model.CommerceTaxMethod;
 import com.liferay.commerce.test.util.CommerceInventoryTestUtil;
+import com.liferay.commerce.test.util.CommerceShipmentItemTestUtil;
 import com.liferay.commerce.test.util.CommerceTaxTestUtil;
 import com.liferay.commerce.test.util.CommerceTestUtil;
 import com.liferay.commerce.test.util.context.TestCommerceContext;
+import com.liferay.commerce.util.CommerceShippingUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -628,7 +629,7 @@ public class CommerceShipmentTest {
 
 		Assert.assertEquals(
 			cpConfigurationEntry.isShippable(),
-			_commerceShippingHelper.isShippable(commerceOrder));
+			CommerceShippingUtil.isShippable(commerceOrder));
 	}
 
 	@Test
@@ -702,8 +703,9 @@ public class CommerceShipmentTest {
 
 		for (CommerceOrderItem commerceOrderItem : commerceOrderItems) {
 			List<CommerceShipmentItem> commerceShipmentItems =
-				CommerceTestUtil.getCommerceShipmentItemsByCommerceOrderItemId(
-					commerceOrderItem.getCommerceOrderItemId());
+				CommerceShipmentItemTestUtil.
+					getCommerceShipmentItemsByCommerceOrderItemId(
+						commerceOrderItem.getCommerceOrderItemId());
 
 			Assert.assertEquals(
 				commerceShipmentItems.toString(), 1,
@@ -1087,8 +1089,9 @@ public class CommerceShipmentTest {
 			commerceInventoryWarehouse.getCommerceInventoryWarehouseId());
 
 		List<CommerceShipmentItem> commerceShipmentItems =
-			CommerceTestUtil.getCommerceShipmentItemsByCommerceOrderItemId(
-				commerceOrderItem.getCommerceOrderItemId());
+			CommerceShipmentItemTestUtil.
+				getCommerceShipmentItemsByCommerceOrderItemId(
+					commerceOrderItem.getCommerceOrderItemId());
 
 		CommerceShipmentItem commerceShipmentItem = commerceShipmentItems.get(
 			0);
@@ -1206,9 +1209,6 @@ public class CommerceShipmentTest {
 
 	@Inject
 	private CommerceShipmentLocalService _commerceShipmentLocalService;
-
-	@Inject
-	private CommerceShippingHelper _commerceShippingHelper;
 
 	@Inject
 	private CPConfigurationEntryLocalService _cpConfigurationEntryLocalService;

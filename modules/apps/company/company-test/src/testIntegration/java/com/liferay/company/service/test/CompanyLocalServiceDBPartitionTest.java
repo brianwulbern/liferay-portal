@@ -26,6 +26,7 @@ import com.liferay.portal.db.partition.db.DBPartitionDB;
 import com.liferay.portal.db.partition.test.util.BaseDBPartitionTestCase;
 import com.liferay.portal.db.partition.util.DBPartitionUtil;
 import com.liferay.portal.instance.lifecycle.PortalInstanceLifecycleListener;
+import com.liferay.portal.kernel.audit.AuditMessage;
 import com.liferay.portal.kernel.dao.db.DBInspector;
 import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.db.partition.DBPartition;
@@ -33,7 +34,6 @@ import com.liferay.portal.kernel.exception.CompanyVirtualHostException;
 import com.liferay.portal.kernel.exception.CompanyWebIdException;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.instance.PortalInstancePool;
-import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.ClassName;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.CompanyConstants;
@@ -47,7 +47,6 @@ import com.liferay.portal.kernel.model.Ticket;
 import com.liferay.portal.kernel.model.TicketConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.VirtualHost;
-import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.repository.LocalRepository;
 import com.liferay.portal.kernel.repository.RepositoryFactory;
 import com.liferay.portal.kernel.repository.registry.RepositoryDefiner;
@@ -69,6 +68,7 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.AssumeTestRule;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.BundleContextTestUtil;
 import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -87,6 +87,10 @@ import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.repository.liferayrepository.LiferayRepository;
 import com.liferay.portal.repository.registry.RepositoryClassDefinition;
 import com.liferay.portal.repository.registry.RepositoryClassDefinitionCatalogUtil;
+import com.liferay.portal.security.audit.storage.model.AuditEvent;
+import com.liferay.portal.security.audit.storage.model.AuditEventPseudonymField;
+import com.liferay.portal.security.audit.storage.service.AuditEventLocalService;
+import com.liferay.portal.security.audit.storage.service.AuditEventPseudonymFieldLocalService;
 import com.liferay.portal.service.impl.ClassNameLocalServiceImpl;
 import com.liferay.portal.service.impl.CompanyLocalServiceImpl;
 import com.liferay.portal.service.impl.ResourceActionLocalServiceImpl;
@@ -99,8 +103,6 @@ import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.test.rule.TransactionalTestRule;
 import com.liferay.portal.util.PortalInstances;
-import com.liferay.search.experiences.model.SXPBlueprint;
-import com.liferay.search.experiences.service.SXPBlueprintLocalService;
 import com.liferay.sharing.model.SharingEntry;
 import com.liferay.sharing.security.permission.SharingEntryAction;
 import com.liferay.sharing.service.SharingEntryLocalService;
@@ -817,6 +819,8 @@ public class CompanyLocalServiceDBPartitionTest
 		String indexNameNext = company.getIndexNameNext();
 		String key = company.getKey();
 
+		AuditEvent auditEvent = null;
+		AuditEventPseudonymField auditEventPseudonymField = null;
 		Company copiedCompany = null;
 		RememberMeToken rememberMeToken = null;
 		Ticket ticket = null;
@@ -841,6 +845,17 @@ public class CompanyLocalServiceDBPartitionTest
 				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
 					TestPropsValues.getCompanyId())) {
 
+			auditEvent = _auditEventLocalService.addAuditEvent(
+				new AuditMessage(
+					company.getCompanyId(), TestPropsValues.getUserId(),
+					RandomTestUtil.randomString(),
+					RandomTestUtil.randomString()));
+			auditEventPseudonymField =
+				_auditEventPseudonymFieldLocalService.
+					addAuditEventPseudonymField(
+						company.getCompanyId(), RandomTestUtil.randomString(),
+						RandomTestUtil.randomString(),
+						RandomTestUtil.randomString());
 			rememberMeToken = _rememberMeTokenLocalService.addRememberMeToken(
 				company.getCompanyId(), TestPropsValues.getUserId(),
 				new Date(System.currentTimeMillis() + Time.DAY),
@@ -865,19 +880,6 @@ public class CompanyLocalServiceDBPartitionTest
 
 			ObjectDefinition objectDefinition =
 				ObjectDefinitionTestUtil.publishObjectDefinition();
-
-			SXPBlueprint sxpBlueprint =
-				_sxpBlueprintLocalService.addSXPBlueprint(
-					null, TestPropsValues.getUserId(),
-					JSONUtil.put(
-						"generalConfiguration",
-						JSONUtil.put(
-							"searchableAssetTypes",
-							JSONUtil.put(objectDefinition.getClassName()))
-					).toString(),
-					Collections.emptyMap(), StringPool.BLANK, StringPool.BLANK,
-					RandomTestUtil.randomLocaleStringMap(),
-					ServiceContextTestUtil.getServiceContext());
 
 			String newIndexNameCurrent = StringUtil.toLowerCase(
 				RandomTestUtil.randomString());
@@ -931,6 +933,14 @@ public class CompanyLocalServiceDBPartitionTest
 						copiedCompanyId)) {
 
 				Assert.assertNull(
+					_auditEventLocalService.fetchAuditEvent(
+						auditEvent.getAuditEventId()));
+				Assert.assertNull(
+					_auditEventPseudonymFieldLocalService.
+						fetchAuditEventPseudonymField(
+							auditEventPseudonymField.
+								getAuditEventPseudonymFieldId()));
+				Assert.assertNull(
 					_sharingEntryLocalService.fetchSharingEntry(
 						sharingEntry.getSharingEntryId()));
 
@@ -975,17 +985,6 @@ public class CompanyLocalServiceDBPartitionTest
 					ListUtil.isNotEmpty(
 						_resourcePermissionLocalService.getResourcePermissions(
 							copiedObjectDefinition.getPortletId())));
-
-				SXPBlueprint copiedSXPBlueprint =
-					_sxpBlueprintLocalService.getSXPBlueprint(
-						sxpBlueprint.getSXPBlueprintId());
-
-				Assert.assertEquals(
-					StringUtil.replace(
-						sxpBlueprint.getConfigurationJSON(),
-						objectDefinition.getClassName(),
-						copiedObjectDefinition.getClassName()),
-					copiedSXPBlueprint.getConfigurationJSON());
 			}
 
 			companyLocalService.deleteCompany(copiedCompany);
@@ -1020,7 +1019,7 @@ public class CompanyLocalServiceDBPartitionTest
 
 			SafeCloseable safeCloseable2 =
 				PortalInstances.setCopyInProcessCompanyIdWithSafeCloseable(
-					copiedCompanyId);
+					copiedCompanyId, RandomTestUtil.randomLong());
 
 			safeCloseable2.close();
 		}
@@ -1051,6 +1050,16 @@ public class CompanyLocalServiceDBPartitionTest
 					companyLocalService.updateIndexNames(
 						company.getCompanyId(), indexNameCurrent,
 						indexNameNext);
+
+					if (auditEvent != null) {
+						_auditEventLocalService.deleteAuditEvent(auditEvent);
+					}
+
+					if (auditEventPseudonymField != null) {
+						_auditEventPseudonymFieldLocalService.
+							deleteAuditEventPseudonymField(
+								auditEventPseudonymField);
+					}
 
 					if (rememberMeToken != null) {
 						_rememberMeTokenLocalService.deleteRememberMeToken(
@@ -1145,7 +1154,7 @@ public class CompanyLocalServiceDBPartitionTest
 
 			SafeCloseable safeCloseable =
 				PortalInstances.setCopyInProcessCompanyIdWithSafeCloseable(
-					toCompanyId);
+					toCompanyId, RandomTestUtil.randomLong());
 
 			safeCloseable.close();
 		}
@@ -1200,7 +1209,7 @@ public class CompanyLocalServiceDBPartitionTest
 
 			SafeCloseable safeCloseable =
 				PortalInstances.setCopyInProcessCompanyIdWithSafeCloseable(
-					toCompanyId);
+					toCompanyId, RandomTestUtil.randomLong());
 
 			safeCloseable.close();
 		}
@@ -1249,7 +1258,8 @@ public class CompanyLocalServiceDBPartitionTest
 
 		Assert.assertEquals(dbPartitionsCount - 1, _getDBPartitionsCount());
 
-		BundleContext bundleContext = SystemBundleUtil.getBundleContext();
+		BundleContext bundleContext = BundleContextTestUtil.getBundleContext(
+			CompanyLocalServiceDBPartitionTest.class);
 
 		Collection<ServiceReference<Portlet>> serviceReferences =
 			bundleContext.getServiceReferences(
@@ -1788,7 +1798,8 @@ public class CompanyLocalServiceDBPartitionTest
 	}
 
 	private void _createRepositories(Company company) throws Exception {
-		BundleContext bundleContext = SystemBundleUtil.getBundleContext();
+		BundleContext bundleContext = BundleContextTestUtil.getBundleContext(
+			CompanyLocalServiceDBPartitionTest.class);
 
 		_serviceRegistration = bundleContext.registerService(
 			RepositoryDefiner.class,
@@ -1965,6 +1976,13 @@ public class CompanyLocalServiceDBPartitionTest
 	private static long _defaultCompanyId;
 	private static SafeCloseable _safeCloseable;
 
+	@Inject
+	private AuditEventLocalService _auditEventLocalService;
+
+	@Inject
+	private AuditEventPseudonymFieldLocalService
+		_auditEventPseudonymFieldLocalService;
+
 	private ClassName _className1;
 	private ClassName _className2;
 
@@ -2035,9 +2053,6 @@ public class CompanyLocalServiceDBPartitionTest
 		filter = "(&(objectClass=com.liferay.document.library.kernel.store.Store)(default=true))"
 	)
 	private Store _store;
-
-	@Inject
-	private SXPBlueprintLocalService _sxpBlueprintLocalService;
 
 	@Inject
 	private TicketLocalService _ticketLocalService;

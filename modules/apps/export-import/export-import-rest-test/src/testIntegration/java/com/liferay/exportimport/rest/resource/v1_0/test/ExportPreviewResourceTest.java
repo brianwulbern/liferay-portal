@@ -58,7 +58,6 @@ import com.liferay.portal.kernel.service.PortletPreferencesLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -78,7 +77,6 @@ import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.io.Serializable;
@@ -106,10 +104,9 @@ public class ExportPreviewResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -287,6 +284,7 @@ public class ExportPreviewResourceTest
 		_testGetSiteExportPreviewWithLayoutSetPrototypeGroup();
 		_testGetSiteExportPreviewWithSitePage(
 			externalReferenceCode, BlogsPortletKeys.BLOGS);
+		_testGetSiteExportPreviewWithoutPrivateLayouts();
 	}
 
 	private LayoutPageTemplateCollection _addBasicLayoutPageTemplateCollection()
@@ -531,9 +529,9 @@ public class ExportPreviewResourceTest
 				groupId, objectDefinition.getObjectDefinitionId(),
 				QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-		Assert.assertEquals(objectEntries.toString(), 2, objectEntries.size());
-
 		_objectEntryLocalService.deleteObjectEntry(objectEntries.get(0));
+
+		Assert.assertEquals(objectEntries.toString(), 2, objectEntries.size());
 
 		PortletDataHandler portletDataHandler = _getPortletDataHandler(
 			unsafeSupplier.get(),
@@ -632,23 +630,25 @@ public class ExportPreviewResourceTest
 			exportPreview, ExportImportConstants.SECTION_KEY_CONTENT);
 
 		Assert.assertEquals(
+			"PORTLET_DATA_" + portletId, portletDataHandlers[0].getName());
+
+		Assert.assertEquals(
 			Arrays.toString(portletDataHandlers), 1,
 			portletDataHandlers.length);
-		Assert.assertEquals(
-			"PORTLET_DATA_" + portletId, portletDataHandlers[0].getName());
 
 		portletDataHandlers = _getPortletDataHandlers(
 			exportPreview, ExportImportConstants.SECTION_KEY_CONFIGURATION);
 
-		Assert.assertEquals(
-			Arrays.toString(portletDataHandlers), 1,
-			portletDataHandlers.length);
 		Assert.assertEquals(
 			"PORTLET_CONFIGURATION_" + portletId,
 			portletDataHandlers[0].getName());
 		Assert.assertTrue(
 			ArrayUtil.isNotEmpty(
 				portletDataHandlers[0].getPortletDataHandlerControls()));
+
+		Assert.assertEquals(
+			Arrays.toString(portletDataHandlers), 1,
+			portletDataHandlers.length);
 	}
 
 	@TestInfo("LPD-105790")
@@ -873,6 +873,23 @@ public class ExportPreviewResourceTest
 		}
 	}
 
+	private void _testGetSiteExportPreviewWithoutPrivateLayouts()
+		throws Exception {
+
+		_group = GroupTestUtil.addGroup();
+
+		LayoutTestUtil.addTypeContentLayout(_group, false, false);
+
+		PortletDataHandler portletDataHandler = _getPortletDataHandler(
+			exportPreviewResource.getSiteExportPreview(
+				_group.getExternalReferenceCode(), null, null, null, null, null,
+				null),
+			"PORTLET_DATA_" + LayoutAdminPortletKeys.LAYOUT_SET_LAYOUTS);
+
+		Assert.assertNull(_getChoice(portletDataHandler, "private-pages"));
+		Assert.assertNotNull(_getChoice(portletDataHandler, "public-pages"));
+	}
+
 	private String _toDateFilterType(Date startDate, Date endDate) {
 		if ((startDate == null) && (endDate == null)) {
 			return null;
@@ -884,6 +901,9 @@ public class ExportPreviewResourceTest
 	private ObjectDefinition _companyObjectDefinition;
 	private ObjectDefinition _depotObjectDefinition;
 	private ExportPreviewResource _exportPreviewResource;
+
+	@DeleteAfterTestRun
+	private Group _group;
 
 	@Inject
 	private GroupLocalService _groupLocalService;

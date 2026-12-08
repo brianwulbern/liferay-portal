@@ -12,9 +12,7 @@ import {
 import {fromJS, List, Map} from 'immutable';
 import {Property} from 'shared/util/records';
 import {render, waitFor} from '@testing-library/react';
-import {StaticRouter} from 'react-router';
-
-jest.unmock('react-dom');
+import {WorkspacePage} from 'test/mock-page-context';
 
 describe('AccountDisplay', () => {
 	const propertyName = 'organization/description/value';
@@ -93,12 +91,12 @@ describe('AccountDisplay', () => {
 
 		const renderLifecycleCriterion = criterion =>
 			render(
-				<StaticRouter>
+				<WorkspacePage>
 					<AccountDisplay
 						criterion={criterion}
 						property={lifecycleProperty}
 					/>
-				</StaticRouter>
+				</WorkspacePage>
 			);
 
 		beforeEach(() => {
@@ -215,7 +213,7 @@ describe('AccountDisplay', () => {
 				)
 			);
 
-			await findByText('Undefined Stage');
+			await findByText(/^undefined stage$/i);
 
 			expect(container).toHaveTextContent(
 				"'Customer: Aware', Undefined Stage"

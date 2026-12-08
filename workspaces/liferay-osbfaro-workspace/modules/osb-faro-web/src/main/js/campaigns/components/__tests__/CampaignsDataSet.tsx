@@ -5,10 +5,8 @@ import {
 	EMPTY_STATE_IMAGE,
 	EMPTY_STATE_REDUCED_MOTION_IMAGE,
 } from 'shared/components/FrontendDataSet';
-import {MemoryRouter} from 'react-router-dom';
 import {warmFrontendDataSet} from 'test/warm-frontend-data-set';
-
-jest.unmock('react-dom');
+import {WorkspacePage} from 'test/mock-page-context';
 
 let lastFDSProps: any;
 
@@ -23,11 +21,14 @@ jest.mock('@liferay/frontend-data-set-web', () => ({
 
 const getFields = () => lastFDSProps.views[0].schema.fields;
 
-const renderDataSet = (initialEntry = '/') =>
+const renderDataSet = (query = '') =>
 	render(
-		<MemoryRouter initialEntries={[initialEntry]}>
+		<WorkspacePage
+			channelId="123"
+			params={Object.fromEntries(new URLSearchParams(query))}
+		>
 			<CampaignsDataSet channelId="123" groupId="23" />
-		</MemoryRouter>
+		</WorkspacePage>
 	);
 
 beforeAll(warmFrontendDataSet);
@@ -57,7 +58,7 @@ describe('CampaignsDataSet', () => {
 	});
 
 	it('should ask the endpoint for the range in the URL', () => {
-		renderDataSet('/?rangeKey=7');
+		renderDataSet('?rangeKey=7');
 
 		expect(lastFDSProps.apiURL).toBe(
 			'/o/faro/contacts/23/campaigns?channelId=123&rangeKey=7'
@@ -66,7 +67,7 @@ describe('CampaignsDataSet', () => {
 
 	it('should ask the endpoint for a custom range by its bounds alone', () => {
 		renderDataSet(
-			'/?rangeEnd=2026-10-20&rangeKey=CUSTOM&rangeStart=2026-10-01'
+			'?rangeEnd=2026-10-20&rangeKey=CUSTOM&rangeStart=2026-10-01'
 		);
 
 		expect(lastFDSProps.apiURL).toBe(
@@ -76,7 +77,7 @@ describe('CampaignsDataSet', () => {
 
 	it('should keep the custom range key on the campaign link', () => {
 		renderDataSet(
-			'/?rangeEnd=2026-10-20&rangeKey=CUSTOM&rangeStart=2026-10-01'
+			'?rangeEnd=2026-10-20&rangeKey=CUSTOM&rangeStart=2026-10-01'
 		);
 
 		const {container} = render(
@@ -88,7 +89,7 @@ describe('CampaignsDataSet', () => {
 
 		expect(container.querySelector('a')).toHaveAttribute(
 			'href',
-			'/workspace/23/123/campaigns/7?rangeEnd=2026-10-20&rangeKey=CUSTOM&rangeStart=2026-10-01'
+			'/campaign?id=7&rangeEnd=2026-10-20&rangeKey=CUSTOM&rangeStart=2026-10-01'
 		);
 	});
 
@@ -120,16 +121,30 @@ describe('CampaignsDataSet', () => {
 		expect(getFields().every(({sortable}: any) => sortable)).toBe(true);
 	});
 
-	it('should sort by accounts touched descending by default', () => {
+	it('should offer every sortable column in the Order menu, accounts touched descending by default', () => {
 		renderDataSet();
 
 		expect(lastFDSProps.sorts).toEqual([
+			{
+				active: false,
+				default: false,
+				direction: 'asc',
+				key: 'campaignName',
+				label: 'Campaign Name',
+			},
 			{
 				active: true,
 				default: true,
 				direction: 'desc',
 				key: 'accountsTouched',
 				label: 'Accounts Touched',
+			},
+			{
+				active: false,
+				default: false,
+				direction: 'asc',
+				key: 'individualsTouched',
+				label: 'Individuals Touched',
 			},
 		]);
 	});
@@ -159,7 +174,7 @@ describe('CampaignsDataSet', () => {
 
 		expect(container.querySelector('a')).toHaveAttribute(
 			'href',
-			'/workspace/23/123/campaigns/7?rangeKey=30'
+			'/campaign?id=7&rangeKey=30'
 		);
 	});
 
@@ -173,7 +188,6 @@ describe('CampaignsDataSet', () => {
 			})
 		);
 
-		expect(container.firstChild).toHaveClass('font-weight-semi-bold');
 		expect(container).toHaveTextContent('Q3 Manufacturing Webinar');
 	});
 
@@ -200,7 +214,9 @@ describe('CampaignsDataSet', () => {
 	it('should tell the marketer that no campaigns were synced', () => {
 		renderDataSet();
 
-		expect(lastFDSProps.emptyState.title).toMatch(/no campaigns found/i);
+		expect(lastFDSProps.emptyState.title).toMatch(
+			/no campaigns were found/i
+		);
 		expect(lastFDSProps.emptyState.description).toMatch(
 			/no campaigns were synced/i
 		);
@@ -241,7 +257,7 @@ describe('CampaignsDataSet', () => {
 
 			expect(lastFDSProps.filters).toEqual([
 				{
-					apiURL: '/o/faro/contacts/23/account/account-names?channelId=123',
+					apiURL: '/o/faro/contacts/23/account/account-names?campaignTouched=true&channelId=123&rangeKey=30',
 					entityFieldType: 'string',
 					id: 'accountId',
 					itemKey: 'id',
@@ -265,7 +281,7 @@ describe('CampaignsDataSet', () => {
 		});
 
 		it('should seed the filter with the account selected globally', () => {
-			renderDataSet('/?accountId=9&accountName=Acme');
+			renderDataSet('?accountId=9&accountName=Acme');
 
 			expect(lastFDSProps.filters[0].preloadedData).toEqual({
 				exclude: false,
@@ -274,7 +290,7 @@ describe('CampaignsDataSet', () => {
 		});
 
 		it('should label the seeded account by its id when the name is missing', () => {
-			renderDataSet('/?accountId=9');
+			renderDataSet('?accountId=9');
 
 			expect(lastFDSProps.filters[0].preloadedData).toEqual({
 				exclude: false,
@@ -283,7 +299,7 @@ describe('CampaignsDataSet', () => {
 		});
 
 		it('should leave the filtering of the table to its own filter', () => {
-			renderDataSet('/?accountId=9&accountName=Acme');
+			renderDataSet('?accountId=9&accountName=Acme');
 
 			expect(lastFDSProps.apiURL).toBe(
 				'/o/faro/contacts/23/campaigns?channelId=123&rangeKey=30'
@@ -291,7 +307,7 @@ describe('CampaignsDataSet', () => {
 		});
 
 		it('should carry the global account on the campaign link', () => {
-			renderDataSet('/?accountId=9&accountName=Acme&rangeKey=7');
+			renderDataSet('?accountId=9&accountName=Acme&rangeKey=7');
 
 			const params = getLinkParams();
 

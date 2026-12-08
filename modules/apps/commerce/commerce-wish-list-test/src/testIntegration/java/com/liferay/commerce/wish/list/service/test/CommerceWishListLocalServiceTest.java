@@ -14,11 +14,11 @@ import com.liferay.commerce.wish.list.model.CommerceWishList;
 import com.liferay.commerce.wish.list.service.CommerceWishListItemLocalService;
 import com.liferay.commerce.wish.list.service.CommerceWishListLocalService;
 import com.liferay.commerce.wish.list.service.CommerceWishListService;
+import com.liferay.commerce.wish.list.test.util.CommerceWishListItemTestUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -47,8 +47,7 @@ public class CommerceWishListLocalServiceTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -90,7 +89,7 @@ public class CommerceWishListLocalServiceTest {
 
 		Assert.assertEquals(
 			1,
-			_commerceWishListItemLocalService.getCommerceWishListItemsCount(
+			CommerceWishListItemTestUtil.getCommerceWishListItemsCount(
 				commerceWishList.getCommerceWishListId()));
 
 		_commerceWishListLocalService.deleteCommerceWishLists(
@@ -101,7 +100,7 @@ public class CommerceWishListLocalServiceTest {
 				commerceWishList.getCommerceWishListId()));
 		Assert.assertEquals(
 			0,
-			_commerceWishListItemLocalService.getCommerceWishListItemsCount(
+			CommerceWishListItemTestUtil.getCommerceWishListItemsCount(
 				commerceWishList.getCommerceWishListId()));
 	}
 

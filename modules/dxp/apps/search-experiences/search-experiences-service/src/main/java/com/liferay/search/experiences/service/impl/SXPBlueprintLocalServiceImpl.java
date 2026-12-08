@@ -32,7 +32,6 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.search.asset.AssetSubtypeIdentifier;
-import com.liferay.portal.search.asset.AssetSubtypeIdentifierBuilder;
 import com.liferay.search.experiences.constants.SXPBlueprintConstants;
 import com.liferay.search.experiences.exception.SXPBlueprintTitleException;
 import com.liferay.search.experiences.internal.util.RangeQueryUpgradeUtil;
@@ -155,11 +154,6 @@ public class SXPBlueprintLocalServiceImpl
 		return sxpBlueprintPersistence.findByCompanyId(companyId);
 	}
 
-	@Override
-	public int getSXPBlueprintsCount(long companyId) {
-		return sxpBlueprintPersistence.countByCompanyId(companyId);
-	}
-
 	@Indexable(type = IndexableType.REINDEX)
 	@Override
 	public SXPBlueprint updateSXPBlueprint(
@@ -259,15 +253,11 @@ public class SXPBlueprintLocalServiceImpl
 			}
 
 			AssetSubtypeIdentifier assetSubtypeIdentifier1 =
-				_assetSubtypeIdentifierBuilder.searchableAssetType(
-					searchableAssetTypesArray[0]
-				).build();
+				new AssetSubtypeIdentifier(searchableAssetTypesArray[0]);
 
 			for (int i = 1; i < searchableAssetTypesArray.length; i++) {
 				AssetSubtypeIdentifier assetSubtypeIdentifier2 =
-					_assetSubtypeIdentifierBuilder.searchableAssetType(
-						searchableAssetTypesArray[i]
-					).build();
+					new AssetSubtypeIdentifier(searchableAssetTypesArray[i]);
 
 				if (!StringUtil.equals(
 						assetSubtypeIdentifier1.getClassName(),
@@ -293,9 +283,7 @@ public class SXPBlueprintLocalServiceImpl
 		JSONObject generalConfigurationJSONObject, String type) {
 
 		AssetSubtypeIdentifier assetSubtypeIdentifier =
-			_assetSubtypeIdentifierBuilder.searchableAssetType(
-				type
-			).build();
+			new AssetSubtypeIdentifier(type);
 
 		String className = assetSubtypeIdentifier.getClassName();
 
@@ -361,9 +349,6 @@ public class SXPBlueprintLocalServiceImpl
 	}
 
 	private static final String[] _WILDCARD = {StringPool.STAR};
-
-	@Reference
-	private AssetSubtypeIdentifierBuilder _assetSubtypeIdentifierBuilder;
 
 	private final List<String> _collectionProviderTypes = new ArrayList<>(
 		Arrays.asList(

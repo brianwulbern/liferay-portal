@@ -63,9 +63,10 @@ public class ThumbnailsOSGiCommands implements OSGiCommands {
 		AtomicInteger count = new AtomicInteger();
 
 		_companyLocalService.forEachCompanyId(
-			companyId -> _countPendingThumbnails(companyId, count));
+			companyId -> _countPendingThumbnails(companyId, count),
+			_getCompanyIds(companyIds));
 
-		System.out.printf("%nTOTAL: %d%n", count.get());
+		System.out.printf("%nTotal: %d%n", count.get());
 	}
 
 	public void cleanUp(String... companyIds) {
@@ -131,7 +132,7 @@ public class ThumbnailsOSGiCommands implements OSGiCommands {
 					continue;
 				}
 
-				companyTotal = +1;
+				companyTotal++;
 			}
 		}
 
@@ -231,8 +232,8 @@ public class ThumbnailsOSGiCommands implements OSGiCommands {
 
 		if (!_isValidConfigurationEntries(amImageConfigurationEntries)) {
 			throw new PortalException(
-				"No valid Adaptive Media configuration found. Please refer " +
-					"to the upgrade documentation for the details.");
+				"No valid Adaptive Media configuration was found. Refer to " +
+					"the upgrade documentation for details.");
 		}
 
 		String[] fileNames = _store.getFileNames(

@@ -225,13 +225,14 @@ public class SegmentsExperienceLocalServiceImpl
 	}
 
 	@Override
-	public void deleteSegmentsEntrySegmentsExperiences(
-			long groupId, String segmentsEntryERC, String segmentsEntryScopeERC)
+	public void deleteCompanySegmentsEntrySegmentsExperiences(
+			long companyId, String segmentsEntryERC,
+			String segmentsEntryScopeERC)
 		throws PortalException {
 
 		List<SegmentsExperience> segmentsExperiences =
-			segmentsExperiencePersistence.findByG_SEERC_SESERC(
-				groupId, segmentsEntryERC, segmentsEntryScopeERC);
+			segmentsExperiencePersistence.findByC_SEERC_SESERC(
+				companyId, segmentsEntryERC, segmentsEntryScopeERC);
 
 		for (SegmentsExperience segmentsExperience : segmentsExperiences) {
 			segmentsExperienceLocalService.deleteSegmentsExperience(
@@ -241,12 +242,12 @@ public class SegmentsExperienceLocalServiceImpl
 
 	@Override
 	public void deleteSegmentsEntrySegmentsExperiences(
-			String segmentsEntryERC, String segmentsEntryScopeERC)
+			long groupId, String segmentsEntryERC, String segmentsEntryScopeERC)
 		throws PortalException {
 
 		List<SegmentsExperience> segmentsExperiences =
-			segmentsExperiencePersistence.findBySEERC_SESERC(
-				segmentsEntryERC, segmentsEntryScopeERC);
+			segmentsExperiencePersistence.findByG_SEERC_SESERC(
+				groupId, segmentsEntryERC, segmentsEntryScopeERC);
 
 		for (SegmentsExperience segmentsExperience : segmentsExperiences) {
 			segmentsExperienceLocalService.deleteSegmentsExperience(
@@ -419,6 +420,14 @@ public class SegmentsExperienceLocalServiceImpl
 	}
 
 	@Override
+	public List<SegmentsExperience> getCompanySegmentsEntrySegmentsExperiences(
+		long companyId, String segmentsEntryERC, String segmentsEntryScopeERC) {
+
+		return segmentsExperiencePersistence.findByC_SEERC_SESERC(
+			companyId, segmentsEntryERC, segmentsEntryScopeERC);
+	}
+
+	@Override
 	public int getLowestPriority(long groupId, long plid) {
 		SegmentsExperience segmentsExperience =
 			segmentsExperiencePersistence.fetchByG_P_First(
@@ -488,17 +497,6 @@ public class SegmentsExperienceLocalServiceImpl
 
 		return segmentsExperiencePersistence.findByG_SEERC_SESERC_P_A(
 			groupId, segmentsEntryERCs, segmentsEntryScopeERC, plid, active);
-	}
-
-	@Override
-	public List<SegmentsExperience> getSegmentsExperiences(
-		long groupId, String[] segmentsEntryERCs, String segmentsEntryScopeERC,
-		long plid, boolean active, int start, int end,
-		OrderByComparator<SegmentsExperience> orderByComparator) {
-
-		return segmentsExperiencePersistence.findByG_SEERC_SESERC_P_A(
-			groupId, segmentsEntryERCs, segmentsEntryScopeERC, plid, active,
-			start, end, orderByComparator);
 	}
 
 	@Override
@@ -762,6 +760,8 @@ public class SegmentsExperienceLocalServiceImpl
 
 		if ((segmentsEntry == null) ||
 			SegmentsEntryConstants.SOURCE_ASAH_FARO_BACKEND.equals(
+				segmentsEntry.getSource()) ||
+			SegmentsEntryConstants.SOURCE_AUDIENCE.equals(
 				segmentsEntry.getSource())) {
 
 			return active;

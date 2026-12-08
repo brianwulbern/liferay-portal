@@ -217,16 +217,6 @@ public class ExportImportProcessDisplayContext {
 		return _getTitle("new-export-process");
 	}
 
-	public String getImportPreviewAPIURL() {
-		if (_importPreviewAPIURL != null) {
-			return _importPreviewAPIURL;
-		}
-
-		_importPreviewAPIURL = _getResourceAPIURL("/import-preview");
-
-		return _importPreviewAPIURL;
-	}
-
 	public String getImportProcessAPIURL() {
 		if (_importProcessAPIURL != null) {
 			return _importProcessAPIURL;
@@ -241,6 +231,16 @@ public class ExportImportProcessDisplayContext {
 		return _getTitle("new-import-process");
 	}
 
+	public String getImportUploadAPIURL() {
+		if (_importUploadAPIURL != null) {
+			return _importUploadAPIURL;
+		}
+
+		_importUploadAPIURL = _getResourceAPIURL("/import-uploads");
+
+		return _importUploadAPIURL;
+	}
+
 	public Map<String, Object> getPageTreeModalConfiguration() {
 		Group liveGroup = StagingUtil.getLiveGroup(_group);
 
@@ -248,10 +248,6 @@ public class ExportImportProcessDisplayContext {
 			"groupId", liveGroup.getGroupId()
 		).put(
 			"pageSize", PropsValues.LAYOUT_MANAGE_PAGES_INITIAL_CHILDREN
-		).put(
-			"privateLayoutsAvailable",
-			!_staticSite && !liveGroup.isLayoutSetPrototype() &&
-			liveGroup.isPrivateLayoutsEnabled() && liveGroup.hasPrivateLayouts()
 		).put(
 			"siteExternalReferenceCode", liveGroup.getExternalReferenceCode()
 		).build();
@@ -262,7 +258,7 @@ public class ExportImportProcessDisplayContext {
 			return Scope.PORTLET;
 		}
 
-		if (ScopeUtil.isInstanceScoped(_group)) {
+		if (ScopeUtil.isCompanyScoped(_group)) {
 			return Scope.COMPANY;
 		}
 
@@ -291,7 +287,7 @@ public class ExportImportProcessDisplayContext {
 	public boolean isSpaceSelectionEnabled() {
 		if ((getScope() == Scope.COMPANY) &&
 			FeatureFlagManagerUtil.isEnabled(
-				_group.getCompanyId(), "LPD-41307")) {
+				_group.getCompanyId(), "LPD-57655")) {
 
 			return true;
 		}
@@ -338,7 +334,7 @@ public class ExportImportProcessDisplayContext {
 					portletId, layout.getExternalReferenceCode(), null);
 			}
 
-			if (ScopeUtil.isInstanceScoped(_group)) {
+			if (ScopeUtil.isCompanyScoped(_group)) {
 				return exportPreviewResource.getExportPreview(
 					null, null, null, portletId, null);
 			}
@@ -399,8 +395,8 @@ public class ExportImportProcessDisplayContext {
 	private final Group _group;
 	private final long _groupId;
 	private final HttpServletRequest _httpServletRequest;
-	private String _importPreviewAPIURL;
 	private String _importProcessAPIURL;
+	private String _importUploadAPIURL;
 	private final LiferayPortletResponse _liferayPortletResponse;
 	private final long _liveGroupId;
 	private final boolean _privateLayout;

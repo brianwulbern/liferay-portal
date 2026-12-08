@@ -15,6 +15,7 @@ import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.Ticket;
 import com.liferay.portal.kernel.model.TicketConstants;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.pwd.PasswordEncryptorUtil;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
@@ -25,16 +26,21 @@ import com.liferay.portal.kernel.service.TicketLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.servlet.HttpMethods;
 import com.liferay.portal.kernel.servlet.ServletContextPool;
+import com.liferay.portal.kernel.servlet.SessionErrors;
+import com.liferay.portal.kernel.struts.LastPath;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Constants;
+import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.URLUtil;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.struts.Action;
+import com.liferay.portal.struts.model.ActionMapping;
+import com.liferay.portal.struts.model.ModuleConfig;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
@@ -68,7 +74,21 @@ public class UpdatePasswordActionTest {
 	@Test
 	public void testExecute() throws Exception {
 		_testExecute();
+		_testExecuteWithLastPathRemovedOnlyForGuests(false);
+		_testExecuteWithLastPathRemovedOnlyForGuests(true);
 		_testExecuteWithMFARedirectingToSignIn();
+		_testExecuteWithoutTicket(
+			false,
+			_userLocalService.getGuestUser(TestPropsValues.getCompanyId()));
+
+		User user = UserTestUtil.addUser();
+
+		_testExecuteWithoutTicket(
+			false,
+			_userLocalService.updatePasswordReset(user.getUserId(), false));
+		_testExecuteWithoutTicket(
+			true,
+			_userLocalService.updatePasswordReset(user.getUserId(), true));
 	}
 
 	private MockHttpServletRequest _mockHttpServletRequest(
@@ -191,6 +211,60 @@ public class UpdatePasswordActionTest {
 			content.contains("Your password reset link is no longer valid"));
 	}
 
+	private void _testExecuteWithLastPathRemovedOnlyForGuests(
+			boolean mfaEnabled)
+		throws Exception {
+
+		Action action = new UpdatePasswordAction();
+
+		User user = UserTestUtil.addUser();
+
+		Company company = _companyLocalService.getCompany(user.getCompanyId());
+
+		MockHttpServletRequest mockHttpServletRequest = _mockHttpServletRequest(
+			company, user);
+
+		HttpSession httpSession = mockHttpServletRequest.getSession();
+
+		httpSession.setAttribute(
+			WebKeys.LAST_PATH,
+			new LastPath(StringPool.BLANK, RandomTestUtil.randomString()));
+		httpSession.setAttribute(WebKeys.MFA_ENABLED, mfaEnabled);
+
+		action.execute(
+			null, mockHttpServletRequest, new MockHttpServletResponse());
+
+		httpSession = mockHttpServletRequest.getSession();
+
+		Assert.assertNull(httpSession.getAttribute(WebKeys.LAST_PATH));
+
+		mockHttpServletRequest = _mockHttpServletRequest(company, user);
+
+		ThemeDisplay themeDisplay =
+			(ThemeDisplay)mockHttpServletRequest.getAttribute(
+				WebKeys.THEME_DISPLAY);
+
+		themeDisplay.setSignedIn(true);
+
+		httpSession = mockHttpServletRequest.getSession();
+
+		httpSession.setAttribute(
+			WebKeys.LAST_PATH,
+			new LastPath(StringPool.BLANK, RandomTestUtil.randomString()));
+		httpSession.setAttribute(WebKeys.MFA_ENABLED, mfaEnabled);
+
+		LastPath lastPath = (LastPath)httpSession.getAttribute(
+			WebKeys.LAST_PATH);
+
+		action.execute(
+			null, mockHttpServletRequest, new MockHttpServletResponse());
+
+		httpSession = mockHttpServletRequest.getSession();
+
+		Assert.assertSame(
+			lastPath, httpSession.getAttribute(WebKeys.LAST_PATH));
+	}
+
 	private void _testExecuteWithMFARedirectingToSignIn() throws Exception {
 		Action action = new UpdatePasswordAction();
 
@@ -215,8 +289,36 @@ public class UpdatePasswordActionTest {
 				WebKeys.THEME_DISPLAY);
 
 		Assert.assertEquals(
-			themeDisplay.getURLSignIn(),
+			HttpComponentsUtil.addParameter(
+				themeDisplay.getURLSignIn(), "redirect",
+				themeDisplay.getPathMain()),
 			mockHttpServletResponse.getRedirectedUrl());
+	}
+
+	private void _testExecuteWithoutTicket(boolean success, User user)
+		throws Exception {
+
+		Action action = new UpdatePasswordAction();
+
+		MockHttpServletRequest mockHttpServletRequest = _mockHttpServletRequest(
+			_companyLocalService.getCompany(user.getCompanyId()), user);
+
+		mockHttpServletRequest.removeParameter("ticketId");
+		mockHttpServletRequest.removeParameter("ticketKey");
+
+		action.execute(
+			new ActionMapping(null, null, true, new ModuleConfig(), null),
+			mockHttpServletRequest, new MockHttpServletResponse());
+
+		Assert.assertEquals(
+			!success,
+			SessionErrors.contains(
+				mockHttpServletRequest, PrincipalException.class));
+
+		HttpSession httpSession = mockHttpServletRequest.getSession();
+
+		Assert.assertEquals(
+			success, httpSession.getAttribute("j_remoteuser") != null);
 	}
 
 	@Inject

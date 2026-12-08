@@ -71,6 +71,7 @@ import com.liferay.portal.kernel.settings.ModifiableSettings;
 import com.liferay.portal.kernel.settings.Settings;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CountryTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -168,9 +169,11 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 			true, _serviceContext);
 
 		_country = _countryLocalService.addCountry(
-			null, "XY", "XYZ", true, true, RandomTestUtil.randomString(),
+			null, CountryTestUtil.randomA2(testCompany.getCompanyId()),
+			CountryTestUtil.randomA3(testCompany.getCompanyId()), true, true,
 			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-			RandomTestUtil.nextDouble(), true, true, false, _serviceContext);
+			RandomTestUtil.randomString(), RandomTestUtil.nextDouble(), true,
+			true, false, _serviceContext);
 
 		_region = _regionLocalService.addRegion(
 			null, _country.getCountryId(), true, RandomTestUtil.randomString(),
@@ -187,15 +190,8 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 			_accountEntryValidatorServiceRegistration.unregister();
 		}
 
-		List<CommerceOrder> commerceOrders =
-			_commerceOrderLocalService.getCommerceOrders(
-				_commerceChannel.getGroupId(),
-				_accountEntry.getAccountEntryId(), -1, -1, null);
-
-		for (CommerceOrder commerceOrder : commerceOrders) {
-			_commerceOrderLocalService.deleteCommerceOrder(
-				commerceOrder.getCommerceOrderId());
-		}
+		_commerceOrderLocalService.deleteCommerceOrders(
+			_commerceChannel.getGroupId());
 
 		if (_accountEntry != null) {
 			_accountEntryLocalService.deleteAccountEntry(_accountEntry);
@@ -737,13 +733,13 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 			_commerceOrderItemLocalService.getCommerceOrderItems(
 				commerceOrderId, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-		Assert.assertEquals(
-			commerceOrderItems.toString(), 1, commerceOrderItems.size());
-
 		CommerceOrderItem commerceOrderItem = commerceOrderItems.get(0);
 
 		Assert.assertEquals(
 			shippingAddressId, commerceOrderItem.getShippingAddressId());
+
+		Assert.assertEquals(
+			commerceOrderItems.toString(), 1, commerceOrderItems.size());
 	}
 
 	private void _assertProblemException(
@@ -1259,7 +1255,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					billingAddressId = commerceAddress1.getCommerceAddressId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCart -> cartResource.patchCart(postCart.getId(), patchCart));
 		_assertProblemException(
 			new Cart() {
@@ -1268,7 +1264,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 						commerceAddress1.getExternalReferenceCode();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCart -> cartResource.patchCart(postCart.getId(), patchCart));
 		_assertProblemException(
 			new Cart() {
@@ -1276,7 +1272,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					shippingAddressId = commerceAddress1.getCommerceAddressId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCart -> cartResource.patchCart(postCart.getId(), patchCart));
 		_assertProblemException(
 			new Cart() {
@@ -1285,7 +1281,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 						commerceAddress1.getExternalReferenceCode();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCart -> cartResource.patchCart(postCart.getId(), patchCart));
 
 		CPInstance cpInstance = CPTestUtil.addCPInstanceWithRandomSku(
@@ -1312,7 +1308,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					};
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCart -> cartResource.patchCart(postCart.getId(), patchCart));
 		_assertProblemException(
 			new Cart() {
@@ -1330,7 +1326,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					};
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCart -> cartResource.patchCart(postCart.getId(), patchCart));
 
 		CommerceAddress commerceAddress2 = _addCommerceAddress(
@@ -1695,7 +1691,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					billingAddressId = commerceAddress1.getCommerceAddressId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCart -> cartResource.putCart(postCart.getId(), putCart));
 		_assertProblemException(
 			new Cart() {
@@ -1704,7 +1700,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 						commerceAddress1.getExternalReferenceCode();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCart -> cartResource.putCart(postCart.getId(), putCart));
 		_assertProblemException(
 			new Cart() {
@@ -1712,7 +1708,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					shippingAddressId = commerceAddress1.getCommerceAddressId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCart -> cartResource.putCart(postCart.getId(), putCart));
 		_assertProblemException(
 			new Cart() {
@@ -1721,7 +1717,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 						commerceAddress1.getExternalReferenceCode();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCart -> cartResource.putCart(postCart.getId(), putCart));
 
 		CPInstance cpInstance = CPTestUtil.addCPInstanceWithRandomSku(
@@ -1748,7 +1744,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					};
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCart -> cartResource.putCart(postCart.getId(), putCart));
 		_assertProblemException(
 			new Cart() {
@@ -1766,7 +1762,7 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 					};
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCart -> cartResource.putCart(postCart.getId(), putCart));
 
 		CommerceAddress commerceAddress2 = _addCommerceAddress(
@@ -1909,9 +1905,6 @@ public class CartResourceTest extends BaseCartResourceTestCase {
 
 	@Inject
 	private CommerceDiscountLocalService _commerceDiscountLocalService;
-
-	@DeleteAfterTestRun
-	private CommerceOrder _commerceOrder;
 
 	@Inject
 	private CommerceOrderHttpHelper _commerceOrderHttpHelper;

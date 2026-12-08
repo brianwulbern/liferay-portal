@@ -117,6 +117,8 @@ public class VelocityTemplateContextHelper extends TemplateContextHelper {
 	protected void modified(Map<String, Object> properties) {
 		_velocityEngineConfiguration = ConfigurableUtil.createConfigurable(
 			VelocityEngineConfiguration.class, properties);
+
+		removeAllHelperUtilities();
 	}
 
 	@Override
@@ -240,7 +242,6 @@ public class VelocityTemplateContextHelper extends TemplateContextHelper {
 	private static final Log _log = LogFactoryUtil.getLog(
 		VelocityTemplateContextHelper.class);
 
-	private static volatile VelocityEngineConfiguration
-		_velocityEngineConfiguration;
+	private volatile VelocityEngineConfiguration _velocityEngineConfiguration;
 
 }

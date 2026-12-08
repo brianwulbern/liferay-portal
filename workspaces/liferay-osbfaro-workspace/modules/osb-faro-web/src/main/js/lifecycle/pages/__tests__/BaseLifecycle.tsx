@@ -1,27 +1,13 @@
 import * as API from 'shared/api';
 import BaseLifecycle from '../BaseLifecycle';
-import mockStore from 'test/mock-store';
 import React from 'react';
 import URLConstants from 'shared/util/url-constants';
-import {ChannelContext} from 'shared/context/channel';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-	within,
-} from '@testing-library/react';
-import {MemoryRouter, useLocation} from 'react-router-dom';
-import {mockChannelContext} from 'test/mock-channel-context';
-import {Provider} from 'react-redux';
-import {Routes, toRoute} from 'shared/util/router';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
+import {cleanup, fireEvent, render, screen, waitFor, within} from 'test/render';
+import {mockCurrentUser, WorkspacePage} from 'test/mock-page-context';
 import {useDataSources} from 'shared/context/dataSources';
 import {useRequest} from 'shared/hooks/useRequest';
+import {UserRoleNames} from 'shared/util/constants';
 import {setBodyWidth} from 'test/body-width';
-
-jest.unmock('react-dom');
 
 jest.mock('shared/hooks/useRequest', () => ({
 	useRequest: jest.fn(),
@@ -31,23 +17,12 @@ jest.mock('shared/context/dataSources', () => ({
 	useDataSources: jest.fn(),
 }));
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: jest.fn(),
-}));
-
 jest.mock('shared/util/breadcrumbs', () => ({
 	...jest.requireActual('shared/util/breadcrumbs'),
 	getHome: jest.fn(({label}: {label?: string} = {}) => ({
 		active: false,
 		label: label || 'Home',
 	})),
-}));
-
-const mockUseParams = jest.fn();
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => mockUseParams(),
 }));
 
 jest.mock('lifecycle/components/FilterPicker', () => {
@@ -126,7 +101,6 @@ jest.mock('shared/components/SegmentDropdown', () => ({
 	),
 }));
 
-const mockedUseCurrentUser = useCurrentUser as jest.Mock;
 const mockedUseDataSources = useDataSources as jest.Mock;
 const mockedUseRequest = useRequest as jest.Mock;
 
@@ -180,6 +154,14 @@ const useRequestImpl =
 			};
 		}
 
+		if (dataSourceFn === API.lifecycle.fetchLifecycles) {
+			return {
+				data: [{externalReferenceCode: 'erc-8', id: '8'}],
+				error: false,
+				loading: false,
+			};
+		}
+
 		return {
 			data: lifecycle && {
 				externalReferenceCode: `erc-${lifecycle.id}`,
@@ -191,24 +173,36 @@ const useRequestImpl =
 		};
 	};
 
-const LocationProbe = () => (
-	<div data-testid="location">{useLocation().pathname}</div>
+const Page = ({params}: {params: {[name: string]: string}}) => (
+	<WorkspacePage channelId="123" groupId="23" params={params}>
+		<BaseLifecycle />
+	</WorkspacePage>
 );
 
-const renderPage = (initialEntries = ['/workspace/23/123/lifecycle/erc-1']) =>
-	render(
-		<Provider store={mockStore()}>
-			<ChannelContext.Provider value={mockChannelContext() as any}>
-				<MemoryRouter initialEntries={initialEntries}>
-					<BaseLifecycle />
+const renderPage = (
+	params: {[name: string]: string} = {lifecycleId: 'erc-1'}
+) => render(<Page params={params} />);
 
-					<LocationProbe />
-				</MemoryRouter>
-			</ChannelContext.Provider>
-		</Provider>
-	);
+const originalLocation = window.location;
+
+const navigate = Liferay.Util.navigate as jest.Mock;
+const replace = jest.fn();
 
 describe('BaseLifecycle', () => {
+	beforeAll(() => {
+		Object.defineProperty(window, 'location', {
+			configurable: true,
+			value: {...originalLocation, replace},
+		});
+	});
+
+	afterAll(() => {
+		Object.defineProperty(window, 'location', {
+			configurable: true,
+			value: originalLocation,
+		});
+	});
+
 	beforeEach(() => {
 		jest.clearAllMocks();
 
@@ -223,15 +217,9 @@ describe('BaseLifecycle', () => {
 			setDefaultLifecycle: jest.fn(() => Promise.resolve()),
 		};
 
-		mockUseParams.mockReturnValue({
-			channelId: '123',
-			groupId: '23',
-			lifecycleId: 'erc-1',
-		});
-
 		setBodyWidth(1440);
 
-		mockedUseCurrentUser.mockReturnValue({isAdmin: () => true});
+		mockCurrentUser();
 		mockedUseDataSources.mockReturnValue({empty: false, loading: false});
 		mockedUseRequest.mockImplementation(useRequestImpl({totalCount: 5}));
 	});
@@ -258,27 +246,11 @@ describe('BaseLifecycle', () => {
 			'ENGAGED'
 		);
 
-		mockUseParams.mockReturnValue({
-			channelId: '123',
-			groupId: '23',
-			lifecycleId: 'erc-2',
-		});
-
 		mockedUseRequest.mockImplementation(
 			useRequestImpl({lifecycle: {id: '2'}, totalCount: 5})
 		);
 
-		rerender(
-			<Provider store={mockStore()}>
-				<ChannelContext.Provider value={mockChannelContext() as any}>
-					<MemoryRouter
-						initialEntries={['/workspace/23/123/lifecycle/erc-2']}
-					>
-						<BaseLifecycle />
-					</MemoryRouter>
-				</ChannelContext.Provider>
-			</Provider>
-		);
+		rerender(<Page params={{lifecycleId: 'erc-2'}} />);
 
 		expect(screen.getByTestId('filter-industryFilter')).toHaveAttribute(
 			'data-value',
@@ -345,10 +317,7 @@ describe('BaseLifecycle', () => {
 
 		expect(
 			screen.getByRole('link', {name: /^lifecycles$/i})
-		).toHaveAttribute(
-			'href',
-			toRoute(Routes.LIFECYCLE, {channelId: '123', groupId: '23'})
-		);
+		).toHaveAttribute('href', '/lifecycles');
 		expect(screen.getAllByText('Growth Hub').length).toBeGreaterThan(1);
 	});
 
@@ -364,7 +333,7 @@ describe('BaseLifecycle', () => {
 
 			expect(screen.getByText('404')).toBeInTheDocument();
 			expect(
-				screen.getByText(/dashboard not found/i)
+				screen.getByText(/dashboard was not found/i)
 			).toBeInTheDocument();
 			expect(
 				screen.getByText(/lifecycle dashboard you are looking for/i)
@@ -393,10 +362,7 @@ describe('BaseLifecycle', () => {
 
 			expect(
 				screen.getByRole('link', {name: /go to lifecycles/i})
-			).toHaveAttribute(
-				'href',
-				toRoute(Routes.LIFECYCLE, {channelId: '123', groupId: '23'})
-			);
+			).toHaveAttribute('href', '/lifecycles');
 		});
 	});
 
@@ -424,8 +390,10 @@ describe('BaseLifecycle', () => {
 
 		renderPage();
 
-		expect(screen.queryByText('No Data Sources Connected')).toBeNull();
-		expect(screen.queryByText('No Account Data Available')).toBeNull();
+		expect(
+			screen.queryByText(/^no data sources are connected$/i)
+		).toBeNull();
+		expect(screen.queryByText(/^no account data available$/i)).toBeNull();
 		expect(screen.queryByTestId('overview-section')).toBeNull();
 	});
 
@@ -436,7 +404,7 @@ describe('BaseLifecycle', () => {
 
 		renderPage();
 
-		expect(screen.queryByText('No Account Data Available')).toBeNull();
+		expect(screen.queryByText(/^no account data available$/i)).toBeNull();
 		expect(screen.queryByTestId('overview-section')).toBeNull();
 	});
 
@@ -456,7 +424,9 @@ describe('BaseLifecycle', () => {
 			expect(
 				screen.getByText(/an.unexpected.error.occurred/i)
 			).toBeInTheDocument();
-			expect(screen.queryByText('No Account Data Available')).toBeNull();
+			expect(
+				screen.queryByText(/^no account data available$/i)
+			).toBeNull();
 			expect(screen.queryByText('Growth Hub')).toBeNull();
 		});
 
@@ -491,15 +461,15 @@ describe('BaseLifecycle', () => {
 			mockedUseDataSources.mockReturnValue({empty: true, loading: false});
 		});
 
-		it('renders the "No Data Sources Connected" empty state', () => {
+		it('renders the "No Data Sources Are Connected" empty state', () => {
 			renderPage();
 
 			expect(
-				screen.getByText('No Data Sources Connected')
+				screen.getByText(/^no data sources are connected$/i)
 			).toBeInTheDocument();
 			expect(
 				screen.getByText(
-					'Connect a data source to sync lifecycle stages.'
+					/^connect a data source to sync lifecycle stages\.$/i
 				)
 			).toBeInTheDocument();
 			expect(screen.queryByTestId('overview-section')).toBeNull();
@@ -509,7 +479,9 @@ describe('BaseLifecycle', () => {
 		it('renders the connect action for admins', () => {
 			renderPage();
 
-			expect(screen.getByText('Connect Data Source')).toBeInTheDocument();
+			expect(
+				screen.getByText(/^connect data source$/i)
+			).toBeInTheDocument();
 		});
 
 		it('renders the learn-more documentation link', () => {
@@ -523,14 +495,14 @@ describe('BaseLifecycle', () => {
 		});
 
 		it('hides the connect action for non-admins', () => {
-			mockedUseCurrentUser.mockReturnValue({isAdmin: () => false});
+			mockCurrentUser({roleName: UserRoleNames.Member});
 
 			renderPage();
 
-			expect(screen.queryByText('Connect Data Source')).toBeNull();
+			expect(screen.queryByText(/^connect data source$/i)).toBeNull();
 			expect(
 				screen.getByText(
-					'Please contact your workspace administrator to add data sources.'
+					/^please contact your workspace administrator to add data sources\.$/i
 				)
 			).toBeInTheDocument();
 		});
@@ -558,7 +530,7 @@ describe('BaseLifecycle', () => {
 			).toBeInTheDocument();
 			expect(screen.queryByText('Lifecycle Settings Demo')).toBeNull();
 			expect(screen.queryByRole('img', {name: /default/i})).toBeNull();
-			expect(screen.queryByRole('button', {name: 'Menu'})).toBeNull();
+			expect(screen.queryByRole('button', {name: /^menu$/i})).toBeNull();
 			expect(
 				screen.queryByRole('button', {name: /switch dashboard/i})
 			).toBeNull();
@@ -571,11 +543,11 @@ describe('BaseLifecycle', () => {
 			renderPage();
 
 			expect(
-				screen.getByText('No Account Data Available')
+				screen.getByText(/^no account data available$/i)
 			).toBeInTheDocument();
 			expect(
 				screen.getByText(
-					'Connect a data source containing account data.'
+					/^connect a data source containing account data\.$/i
 				)
 			).toBeInTheDocument();
 			expect(screen.queryByTestId('overview-section')).toBeNull();
@@ -583,16 +555,16 @@ describe('BaseLifecycle', () => {
 		});
 
 		it('renders the contact-administrator message for non-admins', () => {
-			mockedUseCurrentUser.mockReturnValue({isAdmin: () => false});
+			mockCurrentUser({roleName: UserRoleNames.Member});
 
 			renderPage();
 
 			expect(
 				screen.getByText(
-					'Contact an administrator to connect a data source containing account data.'
+					/^contact an administrator to connect a data source containing account data\.$/i
 				)
 			).toBeInTheDocument();
-			expect(screen.queryByText('Connect Data Source')).toBeNull();
+			expect(screen.queryByText(/^connect data source$/i)).toBeNull();
 		});
 	});
 
@@ -607,7 +579,7 @@ describe('BaseLifecycle', () => {
 			const {container} = renderPage();
 
 			expect(
-				screen.getByText('Your dashboard is almost ready!')
+				screen.getByText(/^your dashboard is almost ready!$/i)
 			).toBeInTheDocument();
 			expect(
 				screen.getByText(/metrics will appear in the dashboard/i)
@@ -621,7 +593,7 @@ describe('BaseLifecycle', () => {
 	});
 
 	const openActionsMenu = () =>
-		fireEvent.click(screen.getByRole('button', {name: 'Menu'}));
+		fireEvent.click(screen.getByRole('button', {name: /^menu$/i}));
 
 	describe('the New Lifecycle button', () => {
 		it('links admins to the lifecycle editor of the channel', () => {
@@ -631,12 +603,8 @@ describe('BaseLifecycle', () => {
 
 			expect(button).toHaveAttribute(
 				'href',
-				toRoute(Routes.LIFECYCLE_CREATE, {
-					channelId: '123',
-					groupId: '23',
-				})
+				'/edit-lifecycle?backLifecycleId=erc-1'
 			);
-			expect(button).toHaveClass('btn-primary', 'rounded-lg');
 		});
 
 		it('shows while the lifecycle is processing', () => {
@@ -652,7 +620,7 @@ describe('BaseLifecycle', () => {
 		});
 
 		it('is hidden for non-admins', () => {
-			mockedUseCurrentUser.mockReturnValue({isAdmin: () => false});
+			mockCurrentUser({roleName: UserRoleNames.Member});
 
 			renderPage();
 
@@ -670,17 +638,13 @@ describe('BaseLifecycle', () => {
 
 			fireEvent.click(screen.getByRole('menuitem', {name: /^edit$/i}));
 
-			expect(screen.getByTestId('location')).toHaveTextContent(
-				toRoute(Routes.LIFECYCLE_EDIT, {
-					channelId: '123',
-					groupId: '23',
-					lifecycleId: 'erc-1',
-				})
+			expect(navigate).toHaveBeenCalledWith(
+				'/edit-lifecycle?lifecycleId=erc-1'
 			);
 		});
 
 		it('is hidden for non-admins', () => {
-			mockedUseCurrentUser.mockReturnValue({isAdmin: () => false});
+			mockCurrentUser({roleName: UserRoleNames.Member});
 
 			renderPage();
 
@@ -824,20 +788,12 @@ describe('BaseLifecycle', () => {
 			await confirmDelete();
 
 			expect(API.lifecycle.deleteLifecycle).toHaveBeenCalledWith({
-				channelId: '123',
 				groupId: '23',
 				lifecycleId: '1',
 			});
 
 			await waitFor(() =>
-				expect(screen.getByTestId('location')).toHaveTextContent(
-					new RegExp(
-						`^${toRoute(Routes.LIFECYCLE, {
-							channelId: '123',
-							groupId: '23',
-						})}$`
-					)
-				)
+				expect(replace).toHaveBeenCalledWith('/lifecycles')
 			);
 		});
 	});
@@ -884,23 +840,23 @@ describe('BaseLifecycle', () => {
 			openActionsMenu();
 
 			fireEvent.click(
-				screen.getByRole('menuitem', {name: 'Manage Notifications'})
+				screen.getByRole('menuitem', {name: /^manage notifications$/i})
 			);
 
 			expect(
-				await screen.findByText('Manage Lifecycle Notifications')
+				await screen.findByText(/^manage lifecycle notifications$/i)
 			).toBeInTheDocument();
 		});
 
 		it('is available for non-admins', () => {
-			mockedUseCurrentUser.mockReturnValue({isAdmin: () => false});
+			mockCurrentUser({roleName: UserRoleNames.Member});
 
 			renderPage();
 
 			openActionsMenu();
 
 			expect(
-				screen.getByRole('menuitem', {name: 'Manage Notifications'})
+				screen.getByRole('menuitem', {name: /^manage notifications$/i})
 			).toBeInTheDocument();
 		});
 	});
@@ -921,10 +877,6 @@ describe('BaseLifecycle', () => {
 			fireEvent.click(getSwitchButton());
 
 			expect(getSwitchButton()).toHaveAttribute('aria-expanded', 'true');
-			expect(getSwitchButton()).toHaveClass(
-				'active',
-				'btn-outline-borderless'
-			);
 			expect(
 				screen
 					.getByText(/switch lifecycle dashboard/i)
@@ -979,7 +931,7 @@ describe('BaseLifecycle', () => {
 		expect(
 			screen.getByText(/^\S+ \d+, \d{4} – \S+ \d+, \d{4}$/)
 		).toBeInTheDocument();
-		expect(screen.queryByText('No Account Data Available')).toBeNull();
+		expect(screen.queryByText(/^no account data available$/i)).toBeNull();
 	});
 
 	describe('when the panel is open beside the dashboard', () => {
@@ -1075,7 +1027,6 @@ describe('BaseLifecycle', () => {
 			);
 
 			expect(API.lifecycle.deleteLifecycle).toHaveBeenCalledWith({
-				channelId: '123',
 				groupId: '23',
 				lifecycleId: '3',
 			});
@@ -1083,9 +1034,8 @@ describe('BaseLifecycle', () => {
 			expect(
 				screen.getByRole('button', {name: /switch dashboard/i})
 			).toHaveAttribute('aria-expanded', 'true');
-			expect(screen.getByTestId('location')).toHaveTextContent(
-				'/workspace/23/123/lifecycle/erc-1'
-			);
+			expect(navigate).not.toHaveBeenCalled();
+			expect(replace).not.toHaveBeenCalled();
 		});
 
 		it('pins the open lifecycle when the deleted default hands it over', async () => {
@@ -1132,9 +1082,8 @@ describe('BaseLifecycle', () => {
 			expect(
 				screen.getByRole('button', {name: /switch dashboard/i})
 			).toHaveAttribute('aria-expanded', 'true');
-			expect(screen.getByTestId('location')).toHaveTextContent(
-				'/workspace/23/123/lifecycle/erc-1'
-			);
+			expect(navigate).not.toHaveBeenCalled();
+			expect(replace).not.toHaveBeenCalled();
 
 			openActionsMenu();
 
@@ -1183,5 +1132,31 @@ describe('BaseLifecycle', () => {
 				screen.queryByRole('menuitem', {name: /set.default/i})
 			).toBeNull();
 		});
+	});
+
+	it('shows the default lifecycle of the channel in place, without requesting it again', () => {
+		mockedUseRequest.mockImplementation(
+			useRequestImpl({
+				lifecycle: {id: '8', name: 'Growth Hub'},
+				totalCount: 5,
+			})
+		);
+
+		renderPage({});
+
+		expect(replace).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole('heading', {name: 'Growth Hub'})
+		).toBeInTheDocument();
+
+		const lifecycleIds = mockedUseRequest.mock.calls
+			.filter(
+				([{dataSourceFn, skipRequest}]) =>
+					dataSourceFn === API.lifecycle.fetchLifecycle &&
+					!skipRequest
+			)
+			.map(([{variables}]) => variables.lifecycleId);
+
+		expect(new Set(lifecycleIds)).toEqual(new Set(['erc-8']));
 	});
 });

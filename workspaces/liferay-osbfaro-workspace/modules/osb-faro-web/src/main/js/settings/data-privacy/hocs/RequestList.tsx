@@ -2,7 +2,13 @@ import Card from 'shared/components/Card';
 import ClayButton from '@clayui/button';
 import ClayLabel, {LabelDisplayType} from '@clayui/label';
 import ClayLink from '@clayui/link';
-import Constants, {OrderByDirections, Sizes} from 'shared/util/constants';
+import Constants, {
+	OrderByDirections,
+	PERIOD,
+	Sizes,
+	STATUSES,
+	TYPES,
+} from 'shared/util/constants';
 import CrossPageSelect from 'shared/hoc/CrossPageSelect';
 import DataControlRequest from '../queries/DataControlRequestMutation';
 import getCN from 'classnames';
@@ -13,10 +19,9 @@ import NewRequestModal from 'shared/components/modals/NewRequestModal';
 import React from 'react';
 import RequestListQuery from '../queries/RequestListQuery';
 import URLConstants from 'shared/util/url-constants';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {compose} from 'redux';
-import {connect} from 'react-redux';
 import {
 	CREATE_DATE,
 	createOrderIOMap,
@@ -34,24 +39,16 @@ import {get} from 'lodash';
 import {getSafeDisplayValue} from 'shared/util/util';
 import {mapListResultsToProps} from 'shared/util/mappers';
 import {OrderedMap, Set} from 'immutable';
-import {
-	PERIOD,
-	Routes,
-	setUriQueryValues,
-	STATUSES,
-	toRoute,
-	TYPES,
-} from 'shared/util/router';
+import {setUriQueryValues} from 'shared/util/url';
 import {useMutation, useQuery} from '@apollo/client';
 import {useModal} from '@clayui/modal';
-import {useParams} from 'react-router-dom';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
 import {User} from 'shared/util/records';
 import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
-import {withHistory} from 'shared/hoc';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const {
 	pagination: {cur: defaultPage},
@@ -198,25 +195,20 @@ const getFilterOptionType = (filterKey: string): FilterInputType =>
 	);
 
 interface IRequestListProps {
-	addAlert: Alert.AddAlert;
 	currentUser: User;
-	history: {
-		push: (href: string) => void;
-	};
 	timeZoneId: string;
 }
 
 const RequestList: React.FC<IRequestListProps> = ({
-	addAlert,
 	currentUser,
-	history,
 	timeZoneId,
 }) => {
+	const {dataPrivacyURL, groupId} = usePageConfig();
+
 	const {delta, filterBy, orderIOMap, page, query} = useQueryPagination({
 		filterFields: [STATUSES, TYPES, PERIOD],
 		initialOrderIOMap: createOrderIOMap(CREATE_DATE),
 	});
-	const {groupId} = useParams();
 
 	const {selectedItems} = useSelectionContext();
 
@@ -355,7 +347,9 @@ const RequestList: React.FC<IRequestListProps> = ({
 								size: Sizes.XXXLarge,
 								symbol: 'ac_satellite',
 							}}
-							title={Liferay.Language.get('no-requests-found')}
+							title={Liferay.Language.get(
+								'no-requests-were-found'
+							)}
 						/>
 					}
 					nowrap={false}
@@ -478,7 +472,7 @@ const RequestList: React.FC<IRequestListProps> = ({
 									),
 								});
 
-								history.push(
+								Liferay.Util.navigate(
 									setUriQueryValues(
 										{
 											field: CREATE_DATE,
@@ -487,11 +481,11 @@ const RequestList: React.FC<IRequestListProps> = ({
 											sortOrder:
 												OrderByDirections.Descending,
 										},
-										toRoute(
-											Routes.SETTINGS_DATA_PRIVACY_REQUEST_LOG,
+										setUriQueryValues(
 											{
-												groupId,
-											}
+												view: 'request-log',
+											},
+											dataPrivacyURL
 										)
 									)
 								);
@@ -516,8 +510,4 @@ const RequestList: React.FC<IRequestListProps> = ({
 	);
 };
 
-export default compose<any>(
-	withSelectionProvider,
-	connect(null, {addAlert}),
-	withHistory
-)(RequestList);
+export default compose<any>(withSelectionProvider)(RequestList);

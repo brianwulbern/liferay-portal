@@ -354,7 +354,15 @@ test(
 
 test(
 	'Add and remove the tags of a product attachment',
-	{tag: ['@COMMERCE-12853', '@LPD-108797', '@LPD-111085', '@LPD-113914']},
+	{
+		tag: [
+			'@COMMERCE-12853',
+			'@LPD-108797',
+			'@LPD-111085',
+			'@LPD-113914',
+			'@LPD-115346',
+		],
+	},
 	async ({
 		apiHelpers,
 		commerceAdminProductDetailsMediaPage,
@@ -363,7 +371,9 @@ test(
 	}) => {
 		const {product, title} = await addProductAttachment(apiHelpers);
 
-		const tagPrefix = getRandomString().toLowerCase();
+		const randomString = getRandomString();
+
+		const tagPrefix = randomString.slice(0, 8);
 
 		const featuredTagName = `${tagPrefix}featured`;
 		const newTagName = `${tagPrefix}new`;

@@ -55,7 +55,6 @@ import com.liferay.portal.kernel.model.LayoutFriendlyURL;
 import com.liferay.portal.kernel.model.LayoutPrototype;
 import com.liferay.portal.kernel.model.LayoutReference;
 import com.liferay.portal.kernel.model.LayoutSet;
-import com.liferay.portal.kernel.model.LayoutSetPrototype;
 import com.liferay.portal.kernel.model.LayoutTable;
 import com.liferay.portal.kernel.model.LayoutType;
 import com.liferay.portal.kernel.model.LayoutTypeController;
@@ -99,7 +98,6 @@ import com.liferay.portal.kernel.service.persistence.GroupPersistence;
 import com.liferay.portal.kernel.service.persistence.LayoutFriendlyURLPersistence;
 import com.liferay.portal.kernel.service.persistence.LayoutPrototypePersistence;
 import com.liferay.portal.kernel.service.persistence.LayoutSetPersistence;
-import com.liferay.portal.kernel.service.persistence.LayoutSetPrototypePersistence;
 import com.liferay.portal.kernel.service.persistence.PortalPreferencesPersistence;
 import com.liferay.portal.kernel.service.persistence.ResourcePermissionPersistence;
 import com.liferay.portal.kernel.service.persistence.UserPersistence;
@@ -363,6 +361,20 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		layout.setPriority(priority);
 		layout.setMasterLayoutPageTemplateEntryERC(
 			masterLayoutPageTemplateEntryERC);
+
+		String masterLayoutPageTemplateEntryScopeERC = ParamUtil.getString(
+			serviceContext, "masterLayoutPageTemplateEntryScopeERC");
+
+		if (Validator.isNotNull(masterLayoutPageTemplateEntryERC) &&
+			Validator.isNotNull(masterLayoutPageTemplateEntryScopeERC)) {
+
+			_validateMasterLayoutPageTemplateEntryERC(
+				layout, masterLayoutPageTemplateEntryERC,
+				masterLayoutPageTemplateEntryScopeERC);
+
+			layout.setMasterLayoutPageTemplateEntryScopeERC(
+				masterLayoutPageTemplateEntryScopeERC);
+		}
 
 		String portletLayoutPageTemplateEntryERC = ParamUtil.getString(
 			serviceContext, "portletLayoutPageTemplateEntryERC");
@@ -854,6 +866,18 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 			layout.getFaviconFileEntryScopeERC(),
 			masterLayoutPageTemplateEntryERC, serviceContext);
 
+		String masterLayoutPageTemplateEntryScopeERC = ParamUtil.getString(
+			serviceContext, "masterLayoutPageTemplateEntryScopeERC");
+
+		if (Validator.isNotNull(masterLayoutPageTemplateEntryERC) &&
+			Validator.isNotNull(masterLayoutPageTemplateEntryScopeERC)) {
+
+			layout = layoutLocalService.updateMasterLayoutPageTemplateEntry(
+				layout.getGroupId(), layout.isPrivateLayout(),
+				layout.getLayoutId(), masterLayoutPageTemplateEntryERC,
+				masterLayoutPageTemplateEntryScopeERC);
+		}
+
 		if (Objects.equals(type, LayoutConstants.TYPE_CONTENT) &&
 			(layout.fetchDraftLayout() == null)) {
 
@@ -1289,6 +1313,12 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 	}
 
 	@Override
+	public List<Layout> fetchDraftLayouts(long plid) {
+		return layoutPersistence.findByC_C(
+			_classNameLocalService.getClassNameId(Layout.class), plid);
+	}
+
+	@Override
 	public Layout fetchFirstLayout(
 		long groupId, boolean privateLayout, long parentLayoutId) {
 
@@ -1484,6 +1514,33 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		return fetchLayout(browsableChildLayout.getPlid());
 	}
 
+	@Override
+	public long[] getClassPKsByLaunchSetId(long groupId, long launchSetId) {
+		if (launchSetId <= 0) {
+			return new long[0];
+		}
+
+		List<Long> classPKs = dslQuery(
+			DSLQueryFactoryUtil.select(
+				LayoutTable.INSTANCE.classPK
+			).from(
+				LayoutTable.INSTANCE
+			).where(
+				LayoutTable.INSTANCE.groupId.eq(
+					groupId
+				).and(
+					LayoutTable.INSTANCE.classNameId.eq(
+						_classNameLocalService.getClassNameId(Layout.class))
+				).and(
+					LayoutTable.INSTANCE.classPK.gt(0L)
+				).and(
+					LayoutTable.INSTANCE.launchSetId.eq(launchSetId)
+				)
+			));
+
+		return ArrayUtil.toLongArray(classPKs);
+	}
+
 	/**
 	 * Returns the primary key of the default layout for the group.
 	 *
@@ -1524,39 +1581,10 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		return LayoutConstants.DEFAULT_PLID;
 	}
 
-	/**
-	 * Returns primary key of the default portlet layout for the group
-	 *
-	 * @param  groupId the primary key of the group
-	 * @param  privateLayout whether the layout is private to the group
-	 * @param  portletId the primary key of the portlet
-	 * @return the primary key of the default portlet layout for the group;
-	 *         {@link LayoutConstants#DEFAULT_PLID} otherwise
-	 * @throws PortalException
-	 */
 	@Override
-	public long getDefaultPlid(
-		long groupId, boolean privateLayout, String portletId) {
-
-		if (groupId > 0) {
-			List<Layout> layouts = layoutPersistence.findByG_P_S(
-				groupId, privateLayout, false);
-
-			for (Layout layout : layouts) {
-				if (!layout.isTypePortlet()) {
-					continue;
-				}
-
-				LayoutTypePortlet layoutTypePortlet =
-					(LayoutTypePortlet)layout.getLayoutType();
-
-				if (layoutTypePortlet.hasPortletId(portletId)) {
-					return layout.getPlid();
-				}
-			}
-		}
-
-		return LayoutConstants.DEFAULT_PLID;
+	public int getDraftLayoutsCount(long plid) {
+		return layoutPersistence.countByC_C(
+			_classNameLocalService.getClassNameId(Layout.class), plid);
 	}
 
 	/**
@@ -2285,6 +2313,14 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 
 	@Override
 	public int getLayoutsCount(
+		long groupId, boolean privateLayout, int[] statuses) {
+
+		return layoutPersistence.countByG_P_ST(
+			groupId, privateLayout, statuses);
+	}
+
+	@Override
+	public int getLayoutsCount(
 		long groupId, boolean privateLayout, long parentLayoutId) {
 
 		return layoutPersistence.countByG_P_P(
@@ -2379,14 +2415,6 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 			user.getUserId());
 
 		return getLayoutsCount(group, privateLayout, includeUserGroups);
-	}
-
-	@Override
-	public List<Layout> getMasterLayouts(
-		long groupId, String masterLayoutPageTemplateEntryERC) {
-
-		return layoutPersistence.findByG_MLPTEERC(
-			groupId, masterLayoutPageTemplateEntryERC);
 	}
 
 	@Override
@@ -2618,30 +2646,6 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 	}
 
 	@Override
-	public boolean hasLayoutSetPrototypeLayout(
-			long layoutSetPrototypeId, String layoutUuid)
-		throws PortalException {
-
-		return layoutLocalServiceHelper.hasLayoutSetPrototypeLayout(
-			_layoutSetPrototypePersistence.findByPrimaryKey(
-				layoutSetPrototypeId),
-			layoutUuid);
-	}
-
-	@Override
-	public boolean hasLayoutSetPrototypeLayout(
-			String layoutSetPrototypeUuid, long companyId, String layoutUuid)
-		throws PortalException {
-
-		LayoutSetPrototype layoutSetPrototype =
-			_layoutSetPrototypePersistence.findByUuid_C_First(
-				layoutSetPrototypeUuid, companyId, null);
-
-		return layoutLocalServiceHelper.hasLayoutSetPrototypeLayout(
-			layoutSetPrototype, layoutUuid);
-	}
-
-	@Override
 	public boolean hasLayouts(Group group, boolean privateLayout)
 		throws PortalException {
 
@@ -2781,6 +2785,18 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 
 	@Override
 	public List<Layout> search(
+			long groupId, boolean privateLayout, String keywords,
+			boolean searchOnlyByTitle, String[] types, int[] statuses,
+			int start, int end, OrderByComparator<Layout> orderByComparator)
+		throws PortalException {
+
+		return search(
+			groupId, 0, privateLayout, keywords, searchOnlyByTitle, types,
+			statuses, start, end, orderByComparator);
+	}
+
+	@Override
+	public List<Layout> search(
 			long groupId, long userId, boolean privateLayout, String keywords,
 			boolean searchOnlyByTitle, String[] types, int start, int end,
 			OrderByComparator<Layout> orderByComparator)
@@ -2847,12 +2863,34 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 
 	@Override
 	public int searchCount(
+			Group group, boolean privateLayout, String keywords,
+			boolean searchOnlyByTitle, String[] types, int[] statuses)
+		throws PortalException {
+
+		return searchCount(
+			group.getGroupId(), 0, privateLayout, keywords, searchOnlyByTitle,
+			types, statuses);
+	}
+
+	@Override
+	public int searchCount(
 			long groupId, long userId, boolean privateLayout, String keywords,
 			boolean searchOnlyByTitle, String[] types)
 		throws PortalException {
 
+		return searchCount(
+			groupId, userId, privateLayout, keywords, searchOnlyByTitle, types,
+			new int[0]);
+	}
+
+	@Override
+	public int searchCount(
+			long groupId, long userId, boolean privateLayout, String keywords,
+			boolean searchOnlyByTitle, String[] types, int[] statuses)
+		throws PortalException {
+
 		if (Validator.isNull(keywords)) {
-			return getLayoutsCount(groupId, privateLayout);
+			return getLayoutsCount(groupId, privateLayout, statuses);
 		}
 
 		Indexer<Layout> indexer = IndexerRegistryUtil.getIndexer(
@@ -2861,7 +2899,7 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		Hits hits = indexer.search(
 			_buildSearchContext(
 				groupId, userId, privateLayout, keywords, searchOnlyByTitle,
-				types, new int[0], QueryUtil.ALL_POS, QueryUtil.ALL_POS, null));
+				types, statuses, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null));
 
 		return hits.getLength();
 	}
@@ -3004,7 +3042,8 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		}
 
 		PortalUtil.updateImageId(
-			layout, bytes != null, bytes, "iconImageId", 0, 0, 0);
+			layout.getCompanyId(), layout.getIconImageId(),
+			layout::setIconImageId, bytes != null, bytes, 0, 0, 0);
 
 		return layoutLocalService.updateLayout(layout);
 	}
@@ -3166,7 +3205,7 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 			groupId, privateLayout, layoutId, parentLayoutId);
 
 		_validateMasterLayoutPageTemplateEntryERC(
-			layout, masterLayoutPageTemplateEntryERC);
+			layout, masterLayoutPageTemplateEntryERC, null);
 
 		if (parentLayoutId != layout.getParentLayoutId()) {
 			layout.setParentPlid(
@@ -3191,14 +3230,16 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		layout.setFriendlyURL(friendlyURLMap.get(LocaleUtil.getSiteDefault()));
 
 		PortalUtil.updateImageId(
-			layout, hasIconImage, iconBytes, "iconImageId", 0, 0, 0);
+			layout.getCompanyId(), layout.getIconImageId(),
+			layout::setIconImageId, hasIconImage, iconBytes, 0, 0, 0);
 
 		layout.setStyleBookEntryERC(styleBookEntryERC);
 		layout.setStyleBookEntryScopeERC(styleBookEntryScopeERC);
 		layout.setFaviconFileEntryERC(faviconFileEntryERC);
 		layout.setFaviconFileEntryScopeERC(faviconFileEntryScopeERC);
-		layout.setMasterLayoutPageTemplateEntryERC(
-			masterLayoutPageTemplateEntryERC);
+
+		_updateMasterLayoutPageTemplateEntryERC(
+			layout, masterLayoutPageTemplateEntryERC);
 
 		boolean layoutUpdateable = ParamUtil.getBoolean(
 			serviceContext, Sites.LAYOUT_UPDATEABLE, true);
@@ -3303,7 +3344,7 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		validateTypeSettingsProperties(layout, typeSettingsUnicodeProperties);
 
 		_validateMasterLayoutPageTemplateEntryERC(
-			layout, masterLayoutPageTemplateEntryERC);
+			layout, masterLayoutPageTemplateEntryERC, null);
 
 		layout.setModifiedDate(new Date());
 		layout.setTypeSettings(typeSettingsUnicodeProperties.toString());
@@ -3314,11 +3355,13 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		layout.setCss(css);
 		layout.setFaviconFileEntryERC(faviconFileEntryERC);
 		layout.setFaviconFileEntryScopeERC(faviconFileEntryScopeERC);
-		layout.setMasterLayoutPageTemplateEntryERC(
-			masterLayoutPageTemplateEntryERC);
+
+		_updateMasterLayoutPageTemplateEntryERC(
+			layout, masterLayoutPageTemplateEntryERC);
 
 		PortalUtil.updateImageId(
-			layout, iconBytes != null, iconBytes, "iconImageId", 0, 0, 0);
+			layout.getCompanyId(), layout.getIconImageId(),
+			layout::setIconImageId, iconBytes != null, iconBytes, 0, 0, 0);
 
 		return layoutPersistence.update(layout);
 	}
@@ -3360,6 +3403,28 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		return layoutPersistence.update(layout);
 	}
 
+	@Override
+	public Layout updateMasterLayoutPageTemplateEntry(
+			long groupId, boolean privateLayout, long layoutId,
+			String masterLayoutPageTemplateEntryERC,
+			String masterLayoutPageTemplateEntryScopeERC)
+		throws PortalException {
+
+		Layout layout = layoutPersistence.findByG_P_L(
+			groupId, privateLayout, layoutId);
+
+		_validateMasterLayoutPageTemplateEntryERC(
+			layout, masterLayoutPageTemplateEntryERC,
+			masterLayoutPageTemplateEntryScopeERC);
+
+		layout.setMasterLayoutPageTemplateEntryERC(
+			masterLayoutPageTemplateEntryERC);
+		layout.setMasterLayoutPageTemplateEntryScopeERC(
+			masterLayoutPageTemplateEntryScopeERC);
+
+		return layoutPersistence.update(layout);
+	}
+
 	/**
 	 * Updates the layout replacing its master layout page template entry
 	 * external reference code
@@ -3378,16 +3443,9 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 			String masterLayoutPageTemplateEntryERC)
 		throws PortalException {
 
-		Layout layout = layoutPersistence.findByG_P_L(
-			groupId, privateLayout, layoutId);
-
-		_validateMasterLayoutPageTemplateEntryERC(
-			layout, masterLayoutPageTemplateEntryERC);
-
-		layout.setMasterLayoutPageTemplateEntryERC(
-			masterLayoutPageTemplateEntryERC);
-
-		return layoutPersistence.update(layout);
+		return layoutLocalService.updateMasterLayoutPageTemplateEntry(
+			groupId, privateLayout, layoutId, masterLayoutPageTemplateEntryERC,
+			StringPool.BLANK);
 	}
 
 	/**
@@ -4621,8 +4679,23 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		}
 	}
 
+	private void _updateMasterLayoutPageTemplateEntryERC(
+		Layout layout, String masterLayoutPageTemplateEntryERC) {
+
+		if (!Objects.equals(
+				layout.getMasterLayoutPageTemplateEntryERC(),
+				masterLayoutPageTemplateEntryERC)) {
+
+			layout.setMasterLayoutPageTemplateEntryScopeERC(StringPool.BLANK);
+		}
+
+		layout.setMasterLayoutPageTemplateEntryERC(
+			masterLayoutPageTemplateEntryERC);
+	}
+
 	private void _validateMasterLayoutPageTemplateEntryERC(
-			Layout layout, String masterLayoutPageTemplateEntryERC)
+			Layout layout, String masterLayoutPageTemplateEntryERC,
+			String masterLayoutPageTemplateEntryScopeERC)
 		throws PortalException {
 
 		if (Validator.isNull(masterLayoutPageTemplateEntryERC)) {
@@ -4633,8 +4706,7 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 			LayoutPageTemplateEntryLayoutProviderUtil.
 				getLayoutPageTemplateEntryLayout(
 					layout.getCompanyId(), masterLayoutPageTemplateEntryERC,
-					layout.getGroupId(),
-					layout.getMasterLayoutPageTemplateEntryScopeERC(),
+					layout.getGroupId(), masterLayoutPageTemplateEntryScopeERC,
 					layout.getPlid());
 
 		if (layoutPageTemplateEntryLayout == null) {
@@ -4686,9 +4758,6 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 
 	@BeanReference(type = LayoutSetPersistence.class)
 	private LayoutSetPersistence _layoutSetPersistence;
-
-	@BeanReference(type = LayoutSetPrototypePersistence.class)
-	private LayoutSetPrototypePersistence _layoutSetPrototypePersistence;
 
 	@BeanReference(type = PortalPreferenceValueLocalService.class)
 	private PortalPreferenceValueLocalService

@@ -9,47 +9,42 @@ import {
 	screen,
 	waitFor
 } from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
 import {useModal} from '@clayui/modal';
-
-jest.unmock('react-dom');
 
 const DefaultComponent = ({children, onClose = jest.fn(), ...props}) => {
 	const {observer, onOpenChange, open} = useModal();
 
 	return (
 		<Provider store={mockStore()}>
-			<MemoryRouter>
-				<MockedProvider addTypename={false}>
-					<div>
-						<button
-							onClick={() => onOpenChange(true)}
-							type="button"
-						>
-							{'trigger'}
-						</button>
+			<MockedProvider addTypename={false}>
+				<div>
+					<button
+						onClick={() => onOpenChange(true)}
+						type="button"
+					>
+						{'trigger'}
+					</button>
 
-						{open && (
-							<DeleteConfirmationModal
-								deleteConfirmationText="delete me"
-								disabled={false}
-								observer={observer}
-								onClose={() => {
-									onClose();
-	
-									onOpenChange(false);
-								}}
-								onSubmit={jest.fn()}
-								{...props}
-							>
-								{children}
-							</DeleteConfirmationModal>
-						)}
-					</div>
-				</MockedProvider>
-			</MemoryRouter>
+					{open && (
+						<DeleteConfirmationModal
+							deleteConfirmationText="delete me"
+							disabled={false}
+							observer={observer}
+							onClose={() => {
+								onClose();
+
+								onOpenChange(false);
+							}}
+							onSubmit={jest.fn()}
+							{...props}
+						>
+							{children}
+						</DeleteConfirmationModal>
+					)}
+				</div>
+			</MockedProvider>
 		</Provider>
 	);
 };
@@ -68,7 +63,7 @@ describe('DeleteConfirmationModal', () => {
 	it('should render with a custom title and message', async () => {
 		await renderOpen({children: 'Custom Delete Message', title: 'Custom'});
 
-		expect(screen.getByText('Custom')).toBeInTheDocument();
+		expect(screen.getByText(/^custom$/i)).toBeInTheDocument();
 		expect(screen.getByText('Custom Delete Message')).toBeInTheDocument();
 	});
 
@@ -84,7 +79,7 @@ describe('DeleteConfirmationModal', () => {
 	it('should disable the delete button until the text matches', async () => {
 		await renderOpen();
 
-		const button = screen.getByText('Delete').closest('button');
+		const button = screen.getByText(/^delete$/i).closest('button');
 		const input = screen.getByTestId('delete-confirmation-input');
 
 		fireEvent.change(input, {target: {value: 'nope'}});
@@ -112,7 +107,7 @@ describe('DeleteConfirmationModal', () => {
 
 		await renderOpen({onClose});
 
-		fireEvent.click(screen.getByText('Cancel'));
+		fireEvent.click(screen.getByText(/^cancel$/i));
 
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});

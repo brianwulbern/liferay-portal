@@ -15,6 +15,8 @@ import java.io.InputStream;
 
 import java.net.URL;
 
+import java.nio.charset.StandardCharsets;
+
 import java.text.Normalizer;
 
 import java.util.ArrayList;
@@ -1605,13 +1607,21 @@ public class StringUtil {
 	 * @return the string, with its first character converted to lower-case
 	 */
 	public static String lowerCaseFirstLetter(String s) {
-		char[] chars = s.toCharArray();
-
-		if ((chars[0] >= 65) && (chars[0] <= 90)) {
-			chars[0] = (char)(chars[0] + 32);
+		if ((s == null) || s.isEmpty()) {
+			return s;
 		}
 
-		return new String(chars);
+		char c = s.charAt(0);
+
+		if ((c >= 65) && (c <= 90)) {
+			char[] chars = s.toCharArray();
+
+			chars[0] = (char)(c + 32);
+
+			return new String(chars);
+		}
+
+		return s;
 	}
 
 	/**
@@ -4385,51 +4395,7 @@ public class StringUtil {
 			return null;
 		}
 
-		int len = s.length();
-
-		if (len == 0) {
-			return s;
-		}
-
-		int x = 0;
-
-		while (x < len) {
-			char c = s.charAt(x);
-
-			if (((c > CharPool.SPACE) && (c < 128)) ||
-				!Character.isWhitespace(c)) {
-
-				break;
-			}
-
-			x++;
-		}
-
-		if (x == len) {
-			return StringPool.BLANK;
-		}
-
-		int y = len - 1;
-
-		while (x < y) {
-			char c = s.charAt(y);
-
-			if (((c > CharPool.SPACE) && (c < 128)) ||
-				!Character.isWhitespace(c)) {
-
-				break;
-			}
-
-			y--;
-		}
-
-		y++;
-
-		if ((x > 0) || (y < len)) {
-			return s.substring(x, y);
-		}
-
-		return s;
+		return s.strip();
 	}
 
 	/**
@@ -4530,32 +4496,7 @@ public class StringUtil {
 			return null;
 		}
 
-		if (s.length() == 0) {
-			return s;
-		}
-
-		int len = s.length();
-
-		int x = len;
-
-		for (int i = 0; i < len; i++) {
-			char c = s.charAt(i);
-
-			if (!Character.isWhitespace(c)) {
-				x = i;
-
-				break;
-			}
-		}
-
-		if (x == len) {
-			return StringPool.BLANK;
-		}
-		else if (x == 0) {
-			return s;
-		}
-
-		return s.substring(x);
+		return s.stripLeading();
 	}
 
 	/**
@@ -4631,31 +4572,7 @@ public class StringUtil {
 			return null;
 		}
 
-		if (s.length() == 0) {
-			return s;
-		}
-
-		int len = s.length();
-		int x = 0;
-
-		for (int i = len - 1; i >= 0; i--) {
-			char c = s.charAt(i);
-
-			if (!Character.isWhitespace(c)) {
-				x = i + 1;
-
-				break;
-			}
-		}
-
-		if (x == 0) {
-			return StringPool.BLANK;
-		}
-		else if (x == len) {
-			return s;
-		}
-
-		return s.substring(0, x);
+		return s.stripTrailing();
 	}
 
 	/**
@@ -4770,13 +4687,17 @@ public class StringUtil {
 			return s;
 		}
 
-		char[] chars = s.toCharArray();
+		char c = s.charAt(0);
 
-		if ((chars[0] >= 97) && (chars[0] <= 122)) {
-			chars[0] = (char)(chars[0] - 32);
+		if ((c >= 97) && (c <= 122)) {
+			char[] chars = s.toCharArray();
+
+			chars[0] = (char)(c - 32);
+
+			return new String(chars);
 		}
 
-		return new String(chars);
+		return s;
 	}
 
 	/**
@@ -5018,7 +4939,7 @@ public class StringUtil {
 			return StringPool.BLANK;
 		}
 
-		return new String(buffer, 0, offset, StringPool.UTF8);
+		return new String(buffer, 0, offset, StandardCharsets.UTF_8);
 	}
 
 	private static void _split(

@@ -7,9 +7,7 @@ import {
 	MatchLogic,
 } from 'lifecycle/utils/stageConfiguration';
 import {LIFECYCLE_STAGE_DEFAULT_MAX_DAYS} from 'lifecycle/utils/constants';
-import {fireEvent, render, screen, within} from '@testing-library/react';
-
-jest.unmock('react-dom');
+import {fireEvent, render, screen, within} from 'test/render';
 
 const completeCondition: Partial<IStageCondition> = {
 	conditionValue: '1000',
@@ -79,6 +77,32 @@ describe('LifecycleConditionsPanel', () => {
 		).toBeInTheDocument();
 	});
 
+	it('disables the add stage button once the stage limit is reached', () => {
+		const stages = Array.from({length: 20}, (_, index) =>
+			buildStage(`stage-${index}`, `Stage ${index}`)
+		);
+
+		const {rerender} = renderPanel({stageConfigs: stages.slice(0, 19)});
+
+		expect(screen.getByRole('button', {name: /add.stage/i})).toBeEnabled();
+
+		rerender(
+			<LifecycleConditionsPanel
+				lifecycleName="Growth and Retention Hub"
+				onAddStage={jest.fn()}
+				onMoveStage={jest.fn()}
+				onRemoveStage={jest.fn()}
+				onSelect={jest.fn()}
+				selectedKey={null}
+				stageConfigs={stages}
+				stageErrorKeys={[]}
+				summaryError={false}
+			/>
+		);
+
+		expect(screen.getByRole('button', {name: /add.stage/i})).toBeDisabled();
+	});
+
 	it('numbers each stage and shows its trigger status', () => {
 		const {container} = renderPanel();
 
@@ -128,17 +152,6 @@ describe('LifecycleConditionsPanel', () => {
 		expect(
 			within(chip).getByRole('button', {name: /remove.aware/i})
 		).toBeInTheDocument();
-	});
-
-	it('keeps the configuration summary sticker when selected, but not the stage stickers', () => {
-		renderPanel({selectedKey: null});
-
-		expect(
-			screen.getByRole('group', {name: /configuration summary/i})
-		).toHaveClass('condition-chip-static-sticker');
-		expect(screen.getByRole('group', {name: /^aware$/i})).not.toHaveClass(
-			'condition-chip-static-sticker'
-		);
 	});
 
 	it('cannot remove the configuration summary', () => {

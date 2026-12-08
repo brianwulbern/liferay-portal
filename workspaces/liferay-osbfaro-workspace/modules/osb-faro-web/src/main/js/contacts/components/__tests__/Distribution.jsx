@@ -6,8 +6,6 @@ import {Distribution} from '../Distribution';
 import {List} from 'immutable';
 import {User} from 'shared/util/records';
 
-jest.unmock('react-dom');
-
 const defaultProps = {
 	currentUser: new User(data.mockUser()),
 	distributionsKey: 'test',
@@ -53,7 +51,7 @@ describe('SegmentDistribution', () => {
 		);
 	});
 
-	xit('should render a Chart component if loading is false', () => {
+	it('should render a Chart component if loading is false', () => {
 		const {container} = render(
 			<Distribution
 				{...defaultProps}
@@ -66,6 +64,6 @@ describe('SegmentDistribution', () => {
 
 		expect(
 			container.querySelector('.recharts-responsive-container')
-		).toBeTruthy();
+		).toBeInTheDocument();
 	});
 });

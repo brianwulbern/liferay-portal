@@ -14,16 +14,27 @@ function resolveModule(name = '') {
 
 const include = [resolveModule()];
 
+const POLYFILLS = [
+	'core-js/fn/array/fill',
+	'core-js/fn/string/code-point-at',
+	'core-js/fn/typed',
+	'custom-event-polyfill',
+	'unorm',
+	'whatwg-fetch',
+];
+
 const config = {
-	entry: [
-		'core-js/fn/array/fill',
-		'core-js/fn/string/code-point-at',
-		'core-js/fn/typed',
-		'custom-event-polyfill',
-		'unorm',
-		'whatwg-fetch',
-		resolveModule('main.jsx'),
-	],
+	entry: {
+		'external-scripts': resolveModule('external-scripts.js'),
+		index: {
+			filename: '../__liferay__/index.js',
+			import: [...POLYFILLS, resolveModule('index.ts')],
+			library: {
+				type: 'module',
+			},
+		},
+		main: path.resolve(__dirname, 'src', 'main', 'css', 'main.scss'),
+	},
 	experiments: {
 		outputModule: true,
 	},
@@ -53,6 +64,7 @@ const config = {
 				resolve: {
 					alias: {
 						assets: resolveModule('assets'),
+						campaigns: resolveModule('campaigns'),
 						'cerebro-shared': resolveModule('cerebro-shared'),
 						contacts: resolveModule('contacts'),
 						'custom-types': resolveModule('custom-types'),
@@ -142,8 +154,8 @@ const config = {
 				oneOf: [
 					{
 
-						// An SVG imported with `?url`, such as the favicons and
-						// the Clay sprite, is emitted as a standalone file.
+						// An SVG imported with `?url`, such as the Clay sprite,
+						// is emitted as a standalone file.
 
 						generator: {
 							filename: 'images/[name].[contenthash:8][ext]',
@@ -223,7 +235,7 @@ const config = {
 		],
 	},
 	output: {
-		filename: 'main.js',
+		filename: '[name].js',
 		module: true,
 		path: path.resolve('src/main/resources/META-INF/resources/dist'),
 		pathinfo: false,
@@ -231,7 +243,7 @@ const config = {
 	},
 	plugins: [
 		new MiniCssExtractPlugin({
-			filename: 'main.css',
+			filename: '[name].css',
 		}),
 		new ForkTsCheckerWebpackPlugin({
 			issue: {

@@ -9,7 +9,8 @@ import React, {useState} from 'react';
 import StatesRenderer from 'shared/components/states-renderer/StatesRenderer';
 import {Text} from '@clayui/core';
 import {DataValueType, isMissingDataValue} from 'shared/util/data-value';
-import {useParams} from 'react-router-dom';
+import {IAccountLifecycleStage} from 'shared/api/lifecycle';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 export interface IAccount {
 	accountName?: string;
@@ -24,7 +25,7 @@ export interface IAccount {
 	}>;
 	id?: string;
 	industry?: string;
-	lifecycleStage?: string | null;
+	lifecycleStages?: IAccountLifecycleStage[];
 	numberOfEmployees?: number;
 	website?: string;
 }
@@ -86,8 +87,11 @@ const AccountInfo: React.FC<IAccountInfoProps> = ({
 	className,
 	loading,
 }) => {
+	const {
+		params: {id: accountId},
+	} = usePageConfig();
+
 	const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
-	const {id: accountId} = useParams<{id: string}>();
 
 	const getValue = (key: keyof typeof infoFields) => account?.[key];
 

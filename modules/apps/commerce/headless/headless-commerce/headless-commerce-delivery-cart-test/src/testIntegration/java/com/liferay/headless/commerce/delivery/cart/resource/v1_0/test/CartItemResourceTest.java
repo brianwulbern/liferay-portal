@@ -53,6 +53,7 @@ import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.ModifiableSettings;
 import com.liferay.portal.kernel.settings.Settings;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CountryTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -109,9 +110,11 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 			_accountEntry.getAccountEntryId(), _commerceCurrency.getCode(), 0);
 
 		_country = _countryLocalService.addCountry(
-			null, "XY", "XYZ", true, true, RandomTestUtil.randomString(),
+			null, CountryTestUtil.randomA2(testCompany.getCompanyId()),
+			CountryTestUtil.randomA3(testCompany.getCompanyId()), true, true,
 			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-			RandomTestUtil.nextDouble(), true, true, false, serviceContext);
+			RandomTestUtil.randomString(), RandomTestUtil.nextDouble(), true,
+			true, false, serviceContext);
 
 		_region = _regionLocalService.addRegion(
 			null, _country.getCountryId(), true, RandomTestUtil.randomString(),
@@ -134,7 +137,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 			_addGuestCommerceOrder(), null);
 
 		_assertProblemException(
-			postCartItem, "FORBIDDEN",
+			postCartItem, "NOT_FOUND",
 			cartItem -> cartItemResource2.deleteCartItem(cartItem.getId()));
 
 		assertEquals(
@@ -605,11 +608,11 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 
 		cartItems = (List<CartItem>)cartItemsPage.getItems();
 
-		Assert.assertEquals(cartItems.toString(), 1, cartItems.size());
-
 		CartItem cartItem = cartItems.get(0);
 
 		assertEquals(postCartItem, cartItem);
+
+		Assert.assertEquals(cartItems.toString(), 1, cartItems.size());
 	}
 
 	private void _testGetCartItemPriceOnApplication() throws Exception {
@@ -708,11 +711,11 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 
 		cartItems = (List<CartItem>)cartItemsPage.getItems();
 
-		Assert.assertEquals(cartItems.toString(), 1, cartItems.size());
-
 		CartItem cartItem = cartItems.get(0);
 
 		assertEquals(postCartItem, cartItem);
+
+		Assert.assertEquals(cartItems.toString(), 1, cartItems.size());
 	}
 
 	private void _testPatchCartItemWithGuestAccountEntry() throws Exception {
@@ -728,7 +731,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 			_addGuestCommerceOrder(), null);
 
 		_assertProblemException(
-			randomCartItem(), "FORBIDDEN",
+			randomCartItem(), "NOT_FOUND",
 			patchCartItem -> cartItemResource2.patchCartItem(
 				postCartItem.getId(), patchCartItem));
 
@@ -757,7 +760,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 					skuId = cpInstance.getCPInstanceId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCartItem -> cartItemResource.patchCartItem(
 				postCartItem.getId(), patchCartItem));
 		_assertProblemException(
@@ -770,7 +773,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 					skuId = cpInstance.getCPInstanceId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			patchCartItem -> cartItemResource.patchCartItem(
 				postCartItem.getId(), patchCartItem));
 
@@ -943,7 +946,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 		CommerceOrder commerceOrder3 = _addGuestCommerceOrder();
 
 		_assertProblemException(
-			randomCartItem(), "FORBIDDEN",
+			randomCartItem(), "NOT_FOUND",
 			postCartItem -> cartItemResource1.postCartItem(
 				commerceOrder3.getCommerceOrderId(), postCartItem));
 	}
@@ -967,7 +970,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 					skuId = cpInstance.getCPInstanceId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCartItem -> cartItemResource.putCartItem(
 				postCartItem.getId(), putCartItem));
 		_assertProblemException(
@@ -980,7 +983,7 @@ public class CartItemResourceTest extends BaseCartItemResourceTestCase {
 					skuId = cpInstance.getCPInstanceId();
 				}
 			},
-			"FORBIDDEN",
+			"NOT_FOUND",
 			putCartItem -> cartItemResource.putCartItem(
 				postCartItem.getId(), putCartItem));
 

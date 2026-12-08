@@ -18,6 +18,7 @@ import com.liferay.commerce.notification.CommerceNotificationSender;
 import com.liferay.commerce.notification.model.CommerceNotificationQueueEntry;
 import com.liferay.commerce.notification.model.CommerceNotificationTemplate;
 import com.liferay.commerce.notification.service.CommerceNotificationQueueEntryLocalService;
+import com.liferay.commerce.notification.test.util.CommerceNotificationQueueEntryTestUtil;
 import com.liferay.commerce.notification.test.util.CommerceNotificationTestUtil;
 import com.liferay.commerce.product.constants.CommerceChannelConstants;
 import com.liferay.commerce.product.model.CommerceChannel;
@@ -125,13 +126,10 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
-
-		Assert.assertEquals(
-			commerceNotificationQueueEntries.toString(), 1,
-			commerceNotificationQueueEntries.size());
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
 
 		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
 			commerceNotificationQueueEntries.get(0);
@@ -139,6 +137,10 @@ public class CommerceNotificationTest {
 		Assert.assertEquals(
 			commerceNotificationQueueEntry.getTo(),
 			_accountAdmin.getEmailAddress());
+
+		Assert.assertEquals(
+			commerceNotificationQueueEntries.toString(), 1,
+			commerceNotificationQueueEntries.size());
 	}
 
 	@Test
@@ -163,7 +165,7 @@ public class CommerceNotificationTest {
 
 		Assert.assertEquals(
 			1,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(_group.getGroupId()));
 	}
 
@@ -184,16 +186,17 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
+
+		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
+			commerceNotificationQueueEntries.get(0);
 
 		Assert.assertEquals(
 			commerceNotificationQueueEntries.toString(), 1,
 			commerceNotificationQueueEntries.size());
-
-		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
-			commerceNotificationQueueEntries.get(0);
 
 		User user = _userLocalService.getUser(_commerceOrder.getUserId());
 
@@ -220,16 +223,17 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
+
+		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
+			commerceNotificationQueueEntries.get(0);
 
 		Assert.assertEquals(
 			commerceNotificationQueueEntries.toString(), 1,
 			commerceNotificationQueueEntries.size());
-
-		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
-			commerceNotificationQueueEntries.get(0);
 
 		User user = _userLocalService.getUser(_commerceOrder.getUserId());
 
@@ -257,16 +261,17 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
+
+		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
+			commerceNotificationQueueEntries.get(0);
 
 		Assert.assertEquals(
 			commerceNotificationQueueEntries.toString(), 1,
 			commerceNotificationQueueEntries.size());
-
-		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
-			commerceNotificationQueueEntries.get(0);
 
 		User user = _userLocalService.getUser(_commerceOrder.getUserId());
 
@@ -297,13 +302,10 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
-
-		Assert.assertEquals(
-			commerceNotificationQueueEntries.toString(), 1,
-			commerceNotificationQueueEntries.size());
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
 
 		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
 			commerceNotificationQueueEntries.get(0);
@@ -311,6 +313,10 @@ public class CommerceNotificationTest {
 		Assert.assertEquals(commerceNotificationQueueEntry.getCc(), fixedValue);
 		Assert.assertEquals(
 			commerceNotificationQueueEntry.getBcc(), fixedValue);
+
+		Assert.assertEquals(
+			commerceNotificationQueueEntries.toString(), 1,
+			commerceNotificationQueueEntries.size());
 	}
 
 	@Test
@@ -332,13 +338,10 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
-
-		Assert.assertEquals(
-			commerceNotificationQueueEntries.toString(), 1,
-			commerceNotificationQueueEntries.size());
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
 
 		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
 			commerceNotificationQueueEntries.get(0);
@@ -347,6 +350,10 @@ public class CommerceNotificationTest {
 			commerceNotificationQueueEntry.getCc(), StringPool.BLANK);
 		Assert.assertEquals(
 			commerceNotificationQueueEntry.getBcc(), StringPool.BLANK);
+
+		Assert.assertEquals(
+			commerceNotificationQueueEntries.toString(), 1,
+			commerceNotificationQueueEntries.size());
 	}
 
 	@Test
@@ -366,16 +373,17 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
+
+		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
+			commerceNotificationQueueEntries.get(0);
 
 		Assert.assertEquals(
 			commerceNotificationQueueEntries.toString(), 1,
 			commerceNotificationQueueEntries.size());
-
-		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
-			commerceNotificationQueueEntries.get(0);
 
 		User user = _userLocalService.getUser(_commerceOrder.getUserId());
 
@@ -402,9 +410,10 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
 
 		Assert.assertEquals(
 			commerceNotificationQueueEntries.toString(), 2,
@@ -465,13 +474,10 @@ public class CommerceNotificationTest {
 			CommerceOrderConstants.ORDER_NOTIFICATION_PLACED, _commerceOrder);
 
 		List<CommerceNotificationQueueEntry> commerceNotificationQueueEntries =
-			CommerceNotificationTestUtil.getCommerceNotificationQueueEntries(
-				_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				null);
-
-		Assert.assertEquals(
-			commerceNotificationQueueEntries.toString(), 1,
-			commerceNotificationQueueEntries.size());
+			CommerceNotificationQueueEntryTestUtil.
+				getCommerceNotificationQueueEntries(
+					_group.getGroupId(), QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+					null);
 
 		CommerceNotificationQueueEntry commerceNotificationQueueEntry =
 			commerceNotificationQueueEntries.get(0);
@@ -479,6 +485,10 @@ public class CommerceNotificationTest {
 		Assert.assertEquals(
 			commerceNotificationQueueEntry.getTo(),
 			_orderManager.getEmailAddress());
+
+		Assert.assertEquals(
+			commerceNotificationQueueEntries.toString(), 1,
+			commerceNotificationQueueEntries.size());
 	}
 
 	@Test
@@ -499,7 +509,7 @@ public class CommerceNotificationTest {
 
 		Assert.assertEquals(
 			1,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(_group.getGroupId()));
 	}
 
@@ -527,7 +537,7 @@ public class CommerceNotificationTest {
 
 		Assert.assertEquals(
 			1,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(_group.getGroupId()));
 	}
 

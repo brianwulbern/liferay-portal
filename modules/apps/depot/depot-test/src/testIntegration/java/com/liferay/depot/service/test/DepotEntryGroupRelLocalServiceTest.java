@@ -15,6 +15,7 @@ import com.liferay.depot.service.DepotEntryGroupRelLocalService;
 import com.liferay.depot.service.DepotEntryLocalService;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.LayoutSetPrototype;
@@ -24,6 +25,7 @@ import com.liferay.portal.kernel.service.SystemEventLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -65,6 +67,12 @@ public class DepotEntryGroupRelLocalServiceTest {
 
 	@Before
 	public void setUp() throws Exception {
+		FeatureFlagTestUtil.invokeFeatureFlagListeners(
+			TestPropsValues.getCompanyId(),
+			FeatureFlagManagerUtil.isEnabled(
+				TestPropsValues.getCompanyId(), "LPD-57283"),
+			"LPD-57283");
+
 		_group1 = GroupTestUtil.addGroup();
 		_group2 = GroupTestUtil.addGroup();
 	}
@@ -471,9 +479,6 @@ public class DepotEntryGroupRelLocalServiceTest {
 			_depotEntryGroupRelLocalService.getDepotEntryGroupRels(
 				_group1.getGroupId(), DepotConstants.TYPE_ASSET_LIBRARY, 0, 20);
 
-		Assert.assertEquals(
-			depotEntryGroupRels1.toString(), 1, depotEntryGroupRels1.size());
-
 		DepotEntryGroupRel depotEntryGroupRel1 = depotEntryGroupRels1.get(0);
 
 		Assert.assertEquals(
@@ -482,12 +487,12 @@ public class DepotEntryGroupRelLocalServiceTest {
 		Assert.assertEquals(
 			_group1.getGroupId(), depotEntryGroupRel1.getToGroupId());
 
+		Assert.assertEquals(
+			depotEntryGroupRels1.toString(), 1, depotEntryGroupRels1.size());
+
 		List<DepotEntryGroupRel> depotEntryGroupRels2 =
 			_depotEntryGroupRelLocalService.getDepotEntryGroupRels(
 				_group1.getGroupId(), DepotConstants.TYPE_SPACE, 0, 20);
-
-		Assert.assertEquals(
-			depotEntryGroupRels2.toString(), 1, depotEntryGroupRels2.size());
 
 		DepotEntryGroupRel depotEntryGroupRel2 = depotEntryGroupRels2.get(0);
 
@@ -496,6 +501,9 @@ public class DepotEntryGroupRelLocalServiceTest {
 			depotEntryGroupRel2.getDepotEntryId());
 		Assert.assertEquals(
 			_group1.getGroupId(), depotEntryGroupRel2.getToGroupId());
+
+		Assert.assertEquals(
+			depotEntryGroupRels2.toString(), 1, depotEntryGroupRels2.size());
 
 		Set<DepotEntryGroupRel> expectedDepotEntryGroupRels = new HashSet<>();
 
@@ -553,10 +561,11 @@ public class DepotEntryGroupRelLocalServiceTest {
 				_group1.getGroupId(), 0, searchableDepotEntryGroupRelsCount);
 
 		Assert.assertEquals(
+			depotEntryGroupRel, searchableDepotEntryGroupRels.get(0));
+
+		Assert.assertEquals(
 			searchableDepotEntryGroupRels.toString(), 1,
 			searchableDepotEntryGroupRels.size());
-		Assert.assertEquals(
-			depotEntryGroupRel, searchableDepotEntryGroupRels.get(0));
 	}
 
 	@Test

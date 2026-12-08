@@ -23,6 +23,7 @@ import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectDefinitionService;
 import com.liferay.object.service.ObjectEntryFolderLocalServiceUtil;
+import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.petra.string.StringUtil;
@@ -71,6 +72,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -82,12 +84,32 @@ import java.util.Objects;
  */
 public class SectionDisplayContextUtil {
 
+	public static void addDownloadFDSActionDropdownItem(
+		List<FDSActionDropdownItem> fdsActionDropdownItems,
+		HttpServletRequest httpServletRequest) {
+
+		_addFDSActionDropdownItem(
+			FDSActionDropdownItemBuilder.setHref(
+				"{embedded.file.link.href}"
+			).setIcon(
+				"download"
+			).setLabel(
+				LanguageUtil.get(httpServletRequest, "download")
+			).setMethod(
+				"get"
+			).setTarget(
+				"link"
+			).build(
+				"download"
+			),
+			fdsActionDropdownItems, "translate");
+	}
+
 	public static void addEditImageFDSActionDropdownItem(
 		List<FDSActionDropdownItem> fdsActionDropdownItems,
 		HttpServletRequest httpServletRequest) {
 
-		fdsActionDropdownItems.add(
-			3,
+		_addFDSActionDropdownItem(
 			FDSActionDropdownItemBuilder.setHref(
 				StringPool.POUND
 			).setLabel(
@@ -96,7 +118,8 @@ public class SectionDisplayContextUtil {
 				"update"
 			).build(
 				"edit-image"
-			));
+			),
+			fdsActionDropdownItems, "actionLink");
 	}
 
 	public static void addScheduleDateFDSActionDropdownItems(
@@ -109,6 +132,45 @@ public class SectionDisplayContextUtil {
 		fdsActionDropdownItems.add(
 			getScheduleDateFDSActionDropdownItem(
 				"update-review-date", httpServletRequest));
+	}
+
+	public static void addUpdateDatesFDSActionDropdownItem(
+		List<FDSActionDropdownItem> fdsActionDropdownItems,
+		HttpServletRequest httpServletRequest) {
+
+		_addFDSActionDropdownItem(
+			FDSActionDropdownItemBuilder.setFDSActionDropdownItems(
+				FDSActionDropdownItemList.of(
+					FDSActionDropdownItemBuilder.setHref(
+						StringPool.POUND
+					).setLabel(
+						LanguageUtil.get(httpServletRequest, "expiration-date")
+					).setPermissionKey(
+						"update"
+					).build(
+						"update-expiration-date"
+					),
+					FDSActionDropdownItemBuilder.setHref(
+						StringPool.POUND
+					).setLabel(
+						LanguageUtil.get(httpServletRequest, "review-date")
+					).setPermissionKey(
+						"update"
+					).build(
+						"update-review-date"
+					))
+			).setIcon(
+				"calendar"
+			).setLabel(
+				LanguageUtil.get(httpServletRequest, "update-dates")
+			).setPermissionKey(
+				"update"
+			).setType(
+				"contextual"
+			).build(
+				"update-dates-menu"
+			),
+			fdsActionDropdownItems, "expire");
 	}
 
 	public static String appendGroupIds(
@@ -132,14 +194,18 @@ public class SectionDisplayContextUtil {
 			}
 		}
 
+		List<Long> depotEntryGroupIds =
+			DepotEntryLocalServiceUtil.getDepotEntryGroupIds(
+				themeDisplay.getCompanyId(), themeDisplay.getUserId(),
+				DepotConstants.TYPE_SPACE);
+
+		if (ListUtil.isEmpty(depotEntryGroupIds)) {
+			depotEntryGroupIds = Collections.singletonList(-1L);
+		}
+
 		return StringBundler.concat(
 			filterString, " and groupIds/any(g:g in (",
-			StringUtil.merge(
-				DepotEntryLocalServiceUtil.getDepotEntryGroupIds(
-					themeDisplay.getCompanyId(), themeDisplay.getUserId(),
-					DepotConstants.TYPE_SPACE),
-				StringPool.COMMA),
-			"))");
+			StringUtil.merge(depotEntryGroupIds, StringPool.COMMA), "))");
 	}
 
 	public static String appendStatus(String filterString) {
@@ -161,7 +227,7 @@ public class SectionDisplayContextUtil {
 			httpServletRequest.getAttribute(InfoDisplayWebKeys.INFO_ITEM),
 			rootObjectEntryFolderExternalReferenceCode);
 
-		StringBundler sb = new StringBundler(14);
+		StringBundler sb = new StringBundler(15);
 
 		sb.append("emptySearch=true&filter=");
 
@@ -186,13 +252,14 @@ public class SectionDisplayContextUtil {
 			sb.append(filterString);
 		}
 
-		sb.append("&nestedFields=embedded,embeddedTaxonomyCategory,");
+		sb.append("&nestedFields=embedded,embedded.images,");
+		sb.append("embeddedTaxonomyCategory,");
 		sb.append("file.metadata,file.previewURL,file.thumbnailURL,");
 		sb.append("modifiedBy,numberOfObjectEntries,");
 		sb.append("numberOfObjectEntryFolders,");
 		sb.append("systemProperties.collaboratorBrief,");
 		sb.append("systemProperties.objectDefinitionBrief");
-		sb.append("&sort=dateModified:desc");
+		sb.append("&nestedFieldsDepth=2&sort=dateModified:desc");
 
 		return sb.toString();
 	}
@@ -260,26 +327,14 @@ public class SectionDisplayContextUtil {
 		List<FDSActionDropdownItem> fdsActionDropdownItems =
 			getFDSActionDropdownItems(httpServletRequest);
 
-		addEditImageFDSActionDropdownItem(
+		_addManagePermissionsFDSActionDropdownItem(
 			fdsActionDropdownItems, httpServletRequest);
 
-		fdsActionDropdownItems.add(
-			6,
-			FDSActionDropdownItemBuilder.setHref(
-				"{embedded.file.link.href}"
-			).setIcon(
-				"download"
-			).setLabel(
-				LanguageUtil.get(httpServletRequest, "download")
-			).setMethod(
-				"get"
-			).setTarget(
-				"link"
-			).build(
-				"download"
-			));
-
-		addScheduleDateFDSActionDropdownItems(
+		addDownloadFDSActionDropdownItem(
+			fdsActionDropdownItems, httpServletRequest);
+		addEditImageFDSActionDropdownItem(
+			fdsActionDropdownItems, httpServletRequest);
+		addUpdateDatesFDSActionDropdownItem(
 			fdsActionDropdownItems, httpServletRequest);
 
 		return fdsActionDropdownItems;
@@ -294,7 +349,8 @@ public class SectionDisplayContextUtil {
 	}
 
 	public static String getCMSSectionFilterString(
-		List<CMSSectionTypeContributor> cmsSectionTypeContributors) {
+		ServiceTrackerList<CMSSectionTypeContributor>
+			cmsSectionTypeContributors) {
 
 		StringBundler sb = new StringBundler();
 
@@ -400,9 +456,13 @@ public class SectionDisplayContextUtil {
 		List<FDSActionDropdownItem> fdsActionDropdownItems =
 			getFDSActionDropdownItems(httpServletRequest);
 
-		_addAddToLaunchAction(fdsActionDropdownItems, httpServletRequest);
+		_addManagePermissionsFDSActionDropdownItem(
+			fdsActionDropdownItems, httpServletRequest);
 
-		addScheduleDateFDSActionDropdownItems(
+		_addAddToLaunchFDSActionDropdownItem(
+			fdsActionDropdownItems, httpServletRequest);
+
+		addUpdateDatesFDSActionDropdownItem(
 			fdsActionDropdownItems, httpServletRequest);
 
 		return fdsActionDropdownItems;
@@ -587,24 +647,7 @@ public class SectionDisplayContextUtil {
 			(ThemeDisplay)httpServletRequest.getAttribute(
 				WebKeys.THEME_DISPLAY);
 
-		return ListUtil.fromArray(
-			FDSActionDropdownItemBuilder.setHref(
-				ActionUtil.getBaseViewFolderURL(themeDisplay) + "{embedded.id}"
-			).setIcon(
-				"view"
-			).setLabel(
-				LanguageUtil.get(httpServletRequest, "view-folder")
-			).setMethod(
-				"get"
-			).setPermissionKey(
-				"get"
-			).setVisibilityFilters(
-				HashMapBuilder.<String, Object>put(
-					"entryClassName", ObjectEntryFolder.class.getName()
-				).build()
-			).build(
-				"actionLinkFolder"
-			),
+		return FDSActionDropdownItemList.of(
 			FDSActionDropdownItemBuilder.setHref(
 				StringBundler.concat(
 					themeDisplay.getPathFriendlyURLPublic(),
@@ -672,6 +715,34 @@ public class SectionDisplayContextUtil {
 				"view-file"
 			),
 			FDSActionDropdownItemBuilder.setHref(
+				ActionUtil.getBaseViewFolderURL(themeDisplay) + "{embedded.id}"
+			).setIcon(
+				"view"
+			).setLabel(
+				LanguageUtil.get(httpServletRequest, "view-folder")
+			).setMethod(
+				"get"
+			).setPermissionKey(
+				"get"
+			).setVisibilityFilters(
+				HashMapBuilder.<String, Object>put(
+					"entryClassName", ObjectEntryFolder.class.getName()
+				).build()
+			).build(
+				"actionLinkFolder"
+			),
+			FDSActionDropdownItemBuilder.setHref(
+				StringPool.BLANK
+			).setIcon(
+				"info-circle-open"
+			).setLabel(
+				LanguageUtil.get(httpServletRequest, "show-details")
+			).setTarget(
+				"infoPanel"
+			).build(
+				"show-details"
+			),
+			FDSActionDropdownItemBuilder.setHref(
 				StringBundler.concat(
 					themeDisplay.getPortalURL(), themeDisplay.getPathMain(),
 					GroupConstants.CMS_FRIENDLY_URL,
@@ -688,30 +759,6 @@ public class SectionDisplayContextUtil {
 			).build(
 				"translate"
 			),
-			FDSActionDropdownItemBuilder.setIcon(
-				"share"
-			).setLabel(
-				LanguageUtil.get(httpServletRequest, "share")
-			).setMethod(
-				"get"
-			).setPermissionKey(
-				"share"
-			).setTarget(
-				"link"
-			).build(
-				"share"
-			),
-			FDSActionDropdownItemBuilder.setHref(
-				StringPool.BLANK
-			).setIcon(
-				"info-circle-open"
-			).setLabel(
-				LanguageUtil.get(httpServletRequest, "show-details")
-			).setTarget(
-				"infoPanel"
-			).build(
-				"show-details"
-			),
 			FDSActionDropdownItemBuilder.setHref(
 				"{actions.expire.href}"
 			).setIcon(
@@ -727,6 +774,10 @@ public class SectionDisplayContextUtil {
 			).build(
 				"expire"
 			),
+			_getSubscribeFDSActionDropdownItem(
+				httpServletRequest, themeDisplay),
+			_getUnsubscribeFDSActionDropdownItem(
+				httpServletRequest, themeDisplay),
 			FDSActionDropdownItemBuilder.setHref(
 				StringBundler.concat(
 					themeDisplay.getPathFriendlyURLPublic(),
@@ -793,6 +844,19 @@ public class SectionDisplayContextUtil {
 				"update"
 			).build(
 				"import-translation"
+			),
+			FDSActionDropdownItemBuilder.setIcon(
+				"share"
+			).setLabel(
+				LanguageUtil.get(httpServletRequest, "share")
+			).setMethod(
+				"get"
+			).setPermissionKey(
+				"share"
+			).setTarget(
+				"link"
+			).build(
+				"share"
 			),
 			_getPermissionsFDSActionDropdownItem(
 				httpServletRequest, themeDisplay),
@@ -912,26 +976,13 @@ public class SectionDisplayContextUtil {
 		List<FDSActionDropdownItem> fdsActionDropdownItems =
 			getFDSActionDropdownItems(httpServletRequest);
 
-		addEditImageFDSActionDropdownItem(
+		_addManagePermissionsFDSActionDropdownItem(
 			fdsActionDropdownItems, httpServletRequest);
 
-		fdsActionDropdownItems.add(
-			6,
-			FDSActionDropdownItemBuilder.setHref(
-				"{embedded.file.link.href}"
-			).setIcon(
-				"download"
-			).setLabel(
-				LanguageUtil.get(httpServletRequest, "download")
-			).setMethod(
-				"get"
-			).setTarget(
-				"link"
-			).build(
-				"download"
-			));
-		fdsActionDropdownItems.add(
-			7,
+		addDownloadFDSActionDropdownItem(
+			fdsActionDropdownItems, httpServletRequest);
+
+		_addFDSActionDropdownItem(
 			FDSActionDropdownItemBuilder.setHref(
 				StringBundler.concat(
 					"/o", GroupConstants.CMS_FRIENDLY_URL, "/download-folder/",
@@ -951,9 +1002,12 @@ public class SectionDisplayContextUtil {
 				).build()
 			).build(
 				"download-folder"
-			));
+			),
+			fdsActionDropdownItems, "download");
 
-		addScheduleDateFDSActionDropdownItems(
+		addEditImageFDSActionDropdownItem(
+			fdsActionDropdownItems, httpServletRequest);
+		addUpdateDatesFDSActionDropdownItem(
 			fdsActionDropdownItems, httpServletRequest);
 
 		return fdsActionDropdownItems;
@@ -1098,7 +1152,7 @@ public class SectionDisplayContextUtil {
 			));
 	}
 
-	private static void _addAddToLaunchAction(
+	private static void _addAddToLaunchFDSActionDropdownItem(
 		List<FDSActionDropdownItem> fdsActionDropdownItems,
 		HttpServletRequest httpServletRequest) {
 
@@ -1112,7 +1166,7 @@ public class SectionDisplayContextUtil {
 			return;
 		}
 
-		fdsActionDropdownItems.add(
+		_addFDSActionDropdownItem(
 			FDSActionDropdownItemBuilder.setHref(
 				"{actions.addToLaunch.href}"
 			).setIcon(
@@ -1125,7 +1179,8 @@ public class SectionDisplayContextUtil {
 				"addToLaunch"
 			).build(
 				"addToLaunch"
-			));
+			),
+			fdsActionDropdownItems, "translate");
 	}
 
 	private static void _addEditCategoriesAndTagsBulkActions(
@@ -1156,6 +1211,62 @@ public class SectionDisplayContextUtil {
 			).build(
 				"edit-tags"
 			));
+	}
+
+	private static void _addFDSActionDropdownItem(
+		FDSActionDropdownItem fdsActionDropdownItem,
+		List<FDSActionDropdownItem> fdsActionDropdownItems, String previousId) {
+
+		for (int i = 0; i < fdsActionDropdownItems.size(); i++) {
+			FDSActionDropdownItem previousFDSActionDropdownItem =
+				fdsActionDropdownItems.get(i);
+
+			Map<String, Object> data =
+				(Map<String, Object>)previousFDSActionDropdownItem.get("data");
+
+			if (Objects.equals(data.get("id"), previousId)) {
+				fdsActionDropdownItems.add(i + 1, fdsActionDropdownItem);
+
+				return;
+			}
+		}
+
+		fdsActionDropdownItems.add(fdsActionDropdownItem);
+	}
+
+	private static void _addManagePermissionsFDSActionDropdownItem(
+		List<FDSActionDropdownItem> fdsActionDropdownItems,
+		HttpServletRequest httpServletRequest) {
+
+		ThemeDisplay themeDisplay =
+			(ThemeDisplay)httpServletRequest.getAttribute(
+				WebKeys.THEME_DISPLAY);
+
+		if (!FeatureFlagManagerUtil.isEnabled(
+				themeDisplay.getCompanyId(), "LPD-114063")) {
+
+			return;
+		}
+
+		_addFDSActionDropdownItem(
+			FDSActionDropdownItemBuilder.setHref(
+				StringBundler.concat(
+					themeDisplay.getPathFriendlyURLPublic(),
+					GroupConstants.CMS_FRIENDLY_URL,
+					"/permissions?className={entryClassName}&classPK=",
+					"{embedded.id}&redirect=", themeDisplay.getURLCurrent())
+			).setIcon(
+				"password-policies"
+			).setLabel(
+				LanguageUtil.get(httpServletRequest, "manage-permissions")
+			).setMethod(
+				"get"
+			).setPermissionKey(
+				"permissions"
+			).build(
+				"manage-permissions"
+			),
+			fdsActionDropdownItems, "share");
 	}
 
 	private static void _addPermissionsBulkActions(
@@ -1576,6 +1687,58 @@ public class SectionDisplayContextUtil {
 		}
 
 		return new String[] {rootObjectEntryFolderExternalReferenceCode};
+	}
+
+	private static FDSActionDropdownItem _getSubscribeFDSActionDropdownItem(
+		HttpServletRequest httpServletRequest, ThemeDisplay themeDisplay) {
+
+		if (!FeatureFlagManagerUtil.isEnabled(
+				themeDisplay.getCompanyId(), "LPD-103654")) {
+
+			return null;
+		}
+
+		return FDSActionDropdownItemBuilder.setHref(
+			"{actions.subscribe.href}"
+		).setIcon(
+			"bell-on"
+		).setLabel(
+			LanguageUtil.get(httpServletRequest, "subscribe")
+		).setMethod(
+			"post"
+		).setPermissionKey(
+			"subscribe"
+		).setTarget(
+			"headless"
+		).build(
+			"subscribe"
+		);
+	}
+
+	private static FDSActionDropdownItem _getUnsubscribeFDSActionDropdownItem(
+		HttpServletRequest httpServletRequest, ThemeDisplay themeDisplay) {
+
+		if (!FeatureFlagManagerUtil.isEnabled(
+				themeDisplay.getCompanyId(), "LPD-103654")) {
+
+			return null;
+		}
+
+		return FDSActionDropdownItemBuilder.setHref(
+			"{actions.unsubscribe.href}"
+		).setIcon(
+			"bell-off"
+		).setLabel(
+			LanguageUtil.get(httpServletRequest, "unsubscribe")
+		).setMethod(
+			"post"
+		).setPermissionKey(
+			"unsubscribe"
+		).setTarget(
+			"headless"
+		).build(
+			"unsubscribe"
+		);
 	}
 
 	private static final String _CMS_CONTENT_FILTER_STRING =

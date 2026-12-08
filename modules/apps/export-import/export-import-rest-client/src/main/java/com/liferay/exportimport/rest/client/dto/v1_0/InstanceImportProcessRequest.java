@@ -118,6 +118,48 @@ public class InstanceImportProcessRequest implements Cloneable, Serializable {
 
 	protected Boolean deletions;
 
+	public Long getImportPreviewId() {
+		return importPreviewId;
+	}
+
+	public void setImportPreviewId(Long importPreviewId) {
+		this.importPreviewId = importPreviewId;
+	}
+
+	public void setImportPreviewId(
+		UnsafeSupplier<Long, Exception> importPreviewIdUnsafeSupplier) {
+
+		try {
+			importPreviewId = importPreviewIdUnsafeSupplier.get();
+		}
+		catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	protected Long importPreviewId;
+
+	public String getImportUploadId() {
+		return importUploadId;
+	}
+
+	public void setImportUploadId(String importUploadId) {
+		this.importUploadId = importUploadId;
+	}
+
+	public void setImportUploadId(
+		UnsafeSupplier<String, Exception> importUploadIdUnsafeSupplier) {
+
+		try {
+			importUploadId = importUploadIdUnsafeSupplier.get();
+		}
+		catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	protected String importUploadId;
+
 	public String getName() {
 		return name;
 	}
@@ -358,4 +400,4 @@ public class InstanceImportProcessRequest implements Cloneable, Serializable {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:738372405
+// LIFERAY-REST-BUILDER-HASH:-888233552

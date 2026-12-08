@@ -92,6 +92,9 @@ jest.mock('../../js/utils/toastUtil', () => ({
 }));
 
 jest.mock('@liferay/site-cms-site-initializer', () => ({
+	StateLabel: jest.requireActual(
+		'@liferay/site-cms-site-initializer/src/main/resources/META-INF/resources/js/common/components/StateLabel'
+	).default,
 	displayErrorToast: (...args: any[]) => mockDisplayErrorToast(...args),
 	displayRequestSuccessToast: (...args: any[]) =>
 		mockDisplayRequestSuccessToast(...args),
@@ -244,12 +247,12 @@ describe('Kanban Task', () => {
 		expect(mockOpenCMPModal).toHaveBeenCalledTimes(1);
 	});
 
-	it('opens delete modal', () => {
+	it('opens delete modal', async () => {
 		const {getByText} = renderTask();
 
 		fireEvent.click(getByText('delete'));
 
-		expect(mockOpenCMPModal).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(mockOpenCMPModal).toHaveBeenCalledTimes(1));
 	});
 
 	it('opens update due date modal', () => {
@@ -308,6 +311,28 @@ describe('Kanban Task', () => {
 		expect(getByText('Task title')).toBeInTheDocument();
 		expect(getByText('Project A')).toBeInTheDocument();
 		expect(getByText('In Progress')).toBeInTheDocument();
+	});
+
+	it('renders the project and parent titles of a subtask when projectId is not provided', () => {
+		renderWithKanbanViewContext(
+			<Task
+				{...task}
+				embedded={{
+					...task.embedded,
+					r_cmpTaskToCMPTasks_c_cmpTask: {title: 'Parent task'},
+					r_cmpTaskToCMPTasks_c_cmpTaskId: 41,
+				}}
+			/>
+		);
+
+		expect(screen.getByText('Project A · Parent task')).toBeInTheDocument();
+		expect(screen.getByRole('img', {name: 'subtask'})).toBeInTheDocument();
+	});
+
+	it('renders the task type icon', () => {
+		renderTask();
+
+		expect(screen.getByRole('img', {name: 'task'})).toBeInTheDocument();
 	});
 
 	it('shows all items actions when task has full permissions', () => {

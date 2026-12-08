@@ -7,11 +7,9 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
 import {useRequest} from 'shared/hooks/useRequest';
 import {warmFrontendDataSet} from 'test/warm-frontend-data-set';
-
-jest.unmock('react-dom');
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('@liferay/frontend-data-set-web', () => ({
 	...jest.requireActual('@liferay/frontend-data-set-web'),
@@ -33,17 +31,30 @@ const mockLifecycles = (data?: {id: string}[], loading = false) =>
 
 const renderCard = () =>
 	render(
-		<MemoryRouter>
+		<WorkspacePage>
 			<MembershipsCard campaignId="7" channelId="123" groupId="23" />
-		</MemoryRouter>
+		</WorkspacePage>
 	);
 
 const getDataSet = (id: string) => document.getElementById(id) as HTMLElement;
 
-const expectActivePane = (id: string) =>
-	waitFor(() =>
-		expect(getDataSet(id).closest('.tab-pane')).toHaveClass('active')
+const getSelectedPanel = () =>
+	document.getElementById(
+		screen
+			.getByRole('tab', {selected: true})
+			.getAttribute('aria-controls') as string
 	);
+
+// Clay marks the shown pane only with its active class, so the selected tab's
+// pane must also have that class, or a pane that never switches would pass.
+
+const expectActivePane = (id: string) =>
+	waitFor(() => {
+		const panel = getSelectedPanel();
+
+		expect(panel).toContainElement(getDataSet(id));
+		expect(panel).toHaveClass('active');
+	});
 
 beforeAll(warmFrontendDataSet);
 
@@ -57,16 +68,18 @@ describe('MembershipsCard', () => {
 	it('should title the card Membership', () => {
 		renderCard();
 
-		expect(screen.getByText('Membership')).toBeInTheDocument();
+		expect(screen.getByText(/^membership$/i)).toBeInTheDocument();
 	});
 
 	it('should render both tabs with Accounts Touched active', () => {
 		renderCard();
 
-		expect(screen.getByText('Accounts Touched')).toHaveClass('active');
-		expect(screen.getByText('Individuals Touched')).not.toHaveClass(
-			'active'
-		);
+		expect(
+			screen.getByRole('tab', {name: /^accounts touched$/i})
+		).toHaveAttribute('aria-selected', 'true');
+		expect(
+			screen.getByRole('tab', {name: /^individuals touched$/i})
+		).toHaveAttribute('aria-selected', 'false');
 	});
 
 	// The lifecycle stage sort only applies when the endpoint knows which
@@ -110,24 +123,28 @@ describe('MembershipsCard', () => {
 
 		await expectActivePane('campaign-accounts-dataset');
 
-		expect(
-			getDataSet('campaign-individuals-dataset').closest('.tab-pane')
-		).not.toHaveClass('active');
+		expect(getSelectedPanel()).not.toContainElement(
+			getDataSet('campaign-individuals-dataset')
+		);
 	});
 
 	it('should select the Individuals Touched tab when it is clicked', () => {
 		renderCard();
 
-		fireEvent.click(screen.getByText('Individuals Touched'));
+		fireEvent.click(screen.getByText(/^individuals touched$/i));
 
-		expect(screen.getByText('Individuals Touched')).toHaveClass('active');
-		expect(screen.getByText('Accounts Touched')).not.toHaveClass('active');
+		expect(
+			screen.getByRole('tab', {name: /^individuals touched$/i})
+		).toHaveAttribute('aria-selected', 'true');
+		expect(
+			screen.getByRole('tab', {name: /^accounts touched$/i})
+		).toHaveAttribute('aria-selected', 'false');
 	});
 
 	it('should show the individuals table under Individuals Touched', async () => {
 		renderCard();
 
-		fireEvent.click(screen.getByText('Individuals Touched'));
+		fireEvent.click(screen.getByText(/^individuals touched$/i));
 
 		await expectActivePane('campaign-individuals-dataset');
 	});
@@ -140,11 +157,11 @@ describe('MembershipsCard', () => {
 		const accountsDataSet = getDataSet('campaign-accounts-dataset');
 		const individualsDataSet = getDataSet('campaign-individuals-dataset');
 
-		fireEvent.click(screen.getByText('Individuals Touched'));
+		fireEvent.click(screen.getByText(/^individuals touched$/i));
 
 		await expectActivePane('campaign-individuals-dataset');
 
-		fireEvent.click(screen.getByText('Accounts Touched'));
+		fireEvent.click(screen.getByText(/^accounts touched$/i));
 
 		await expectActivePane('campaign-accounts-dataset');
 

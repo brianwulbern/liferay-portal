@@ -23,6 +23,7 @@ import com.liferay.commerce.notification.model.CommerceNotificationTemplate;
 import com.liferay.commerce.notification.service.CommerceNotificationQueueEntryLocalService;
 import com.liferay.commerce.notification.service.CommerceNotificationTemplateLocalService;
 import com.liferay.commerce.notification.service.CommerceNotificationTemplateLocalServiceUtil;
+import com.liferay.commerce.notification.test.util.CommerceNotificationQueueEntryTestUtil;
 import com.liferay.commerce.notification.test.util.CommerceNotificationTestUtil;
 import com.liferay.commerce.order.engine.CommerceOrderEngine;
 import com.liferay.commerce.payment.engine.CommercePaymentEngine;
@@ -39,7 +40,6 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.Sync;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -75,8 +75,7 @@ public class CommerceOrderStatusNotificationTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -146,7 +145,7 @@ public class CommerceOrderStatusNotificationTest {
 
 		Assert.assertEquals(
 			1,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(
 					_commerceChannel.getGroupId()));
 
@@ -168,7 +167,7 @@ public class CommerceOrderStatusNotificationTest {
 
 		Assert.assertEquals(
 			1,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(
 					_commerceChannel.getGroupId()));
 
@@ -181,7 +180,7 @@ public class CommerceOrderStatusNotificationTest {
 
 		Assert.assertEquals(
 			2,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(
 					_commerceChannel.getGroupId()));
 
@@ -218,7 +217,7 @@ public class CommerceOrderStatusNotificationTest {
 
 		Assert.assertEquals(
 			3,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(
 					_commerceChannel.getGroupId()));
 
@@ -234,7 +233,7 @@ public class CommerceOrderStatusNotificationTest {
 
 		Assert.assertEquals(
 			4,
-			CommerceNotificationTestUtil.
+			CommerceNotificationQueueEntryTestUtil.
 				getCommerceNotificationQueueEntriesCount(
 					_commerceChannel.getGroupId()));
 
@@ -265,7 +264,7 @@ public class CommerceOrderStatusNotificationTest {
 
 		List<String> commerceNotificationTemplateTypes =
 			TransformUtil.transform(
-				CommerceNotificationTestUtil.
+				CommerceNotificationQueueEntryTestUtil.
 					getCommerceNotificationQueueEntries(
 						_commerceChannel.getGroupId(), QueryUtil.ALL_POS,
 						QueryUtil.ALL_POS, null),

@@ -5,6 +5,7 @@ import processingStateURL from '../../../images/states/lifecycle_processing_stat
 import AccountsDataSet from 'shared/components/accounts-data-set/AccountsDataSet';
 import BasePage from 'shared/components/base-page';
 import ClayEmptyState from '@clayui/empty-state';
+import ErrorDisplay from 'shared/components/ErrorDisplay';
 import FilterPicker from '../components/FilterPicker';
 import getCN from 'classnames';
 import LifecycleSwitchPanel, {
@@ -25,18 +26,20 @@ import {
 	LifecycleContextProvider,
 	useLifecycle,
 } from '../context/LifecycleContext';
-import {LifecycleAccountDataEmptyState} from 'lifecycle/components/LifecycleEmptyStates';
-import {useParams} from 'react-router-dom';
+import {
+	ConfigureLifecycleEmptyState,
+	LifecycleAccountDataEmptyState,
+} from 'lifecycle/components/LifecycleEmptyStates';
 import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {Routes, toRoute} from 'shared/util/router';
 import {SectionHeader} from 'shared/components/SectionHeader';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useLifecycleAccountData} from 'lifecycle/hooks/useLifecycleAccountData';
 import {useLifecycleActions} from 'lifecycle/hooks/useLifecycleActions';
 import {useRequest} from 'shared/hooks/useRequest';
 import {useSegmentFilter} from 'shared/hooks/useSegmentFilter';
 import {noop} from 'lodash';
 import {AccountDataStatus} from 'lifecycle/utils/types';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 const ProcessingLifecycleEmptyState = () => (
 	<div className="card mt-4 py-8">
@@ -52,9 +55,9 @@ const ProcessingLifecycleEmptyState = () => (
 );
 
 const LifecycleOverview = () => {
-	const {filters, lifecycleId} = useLifecycle();
+	const {groupId} = usePageConfig();
 
-	const {groupId} = useParams();
+	const {filters, lifecycleId} = useLifecycle();
 
 	const {data: overviewData, loading: overviewLoading} = useRequest({
 		dataSourceFn: API.lifecycle.fetchOverviewMetrics,
@@ -78,9 +81,9 @@ const LifecycleStagesSection = ({
 	description,
 	name,
 }: ILifecycleStagesSectionProps) => {
-	const {filters, lifecycleId} = useLifecycle();
+	const {groupId} = usePageConfig();
 
-	const {groupId} = useParams();
+	const {filters, lifecycleId} = useLifecycle();
 
 	const {segmentId} = useSegmentFilter();
 
@@ -111,9 +114,9 @@ const LifecycleStagesSection = ({
 };
 
 const LifecycleAccounts = () => {
-	const {filters, lifecycleId, stageSelectionNonce} = useLifecycle();
+	const {channelId, groupId} = usePageConfig();
 
-	const {channelId, groupId} = useParams();
+	const {filters, lifecycleId, stageSelectionNonce} = useLifecycle();
 
 	const {segmentId, segmentName} = useSegmentFilter();
 
@@ -142,10 +145,16 @@ const LifecycleAccounts = () => {
 };
 
 const BaseLifecycle = () => {
-	const currentUser = useCurrentUser();
-	const {selectedChannel} = useContext(ChannelContext);
+	const config = usePageConfig();
 
-	const {channelId, groupId, lifecycleId} = useParams();
+	const {
+		channelId,
+		currentUser,
+		editLifecycleURL,
+		groupId,
+		params: {lifecycleId: lifecycleIdParam},
+	} = config;
+	const {selectedChannel} = useContext(ChannelContext);
 
 	const {refetch: refetchAccountData, status: accountDataStatus} =
 		useLifecycleAccountData();
@@ -153,11 +162,32 @@ const BaseLifecycle = () => {
 	const {segmentId, segmentName, setSegment} = useSegmentFilter();
 
 	const {
+		data: defaultLifecycles,
+		error: defaultLifecyclesError,
+		loading: defaultLifecyclesLoading,
+		refetch: refetchDefaultLifecycles,
+	} = useRequest({
+		dataSourceFn: API.lifecycle.fetchLifecycles,
+		resetStateIfSkipingRequest: true,
+		skipRequest: !!lifecycleIdParam,
+		variables: {
+			channelId,
+			defaultAccountLifecycle: true,
+			groupId: groupId!,
+		},
+	});
+
+	const lifecycleId =
+		lifecycleIdParam ?? defaultLifecycles?.[0]?.externalReferenceCode;
+
+	const {
 		data: lifecycle,
 		error: lifecycleError,
 		loading: lifecycleLoading,
 	} = useRequest({
 		dataSourceFn: API.lifecycle.fetchLifecycle,
+		resetStateIfSkipingRequest: true,
+		skipRequest: !lifecycleId,
 		variables: {groupId: groupId!, lifecycleId: lifecycleId!},
 	});
 
@@ -219,15 +249,20 @@ const BaseLifecycle = () => {
 			button: true,
 			className: 'rounded-lg',
 			displayType: 'primary',
-			href: toRoute(Routes.LIFECYCLE_CREATE, {channelId, groupId}),
+			href: setUriQueryValues(
+				{backLifecycleId: lifecycleId},
+				editLifecycleURL
+			),
 			label: Liferay.Language.get('new-lifecycle'),
-			state: {lifecycleId},
 		},
 	];
 
 	const title = lifecycle?.name ?? '';
 
-	if (accountDataStatus === AccountDataStatus.Loading || lifecycleLoading) {
+	if (
+		accountDataStatus === AccountDataStatus.Loading ||
+		(lifecycleId ? lifecycleLoading : defaultLifecyclesLoading)
+	) {
 		return (
 			<LifecyclesPage showTitle={false}>
 				<Loading />
@@ -240,10 +275,21 @@ const BaseLifecycle = () => {
 			<LifecyclesPage>
 				<LifecycleAccountDataEmptyState
 					authorized={authorized}
-					groupId={groupId!}
 					onReload={refetchAccountData}
 					status={accountDataStatus}
 				/>
+			</LifecyclesPage>
+		);
+	}
+
+	if (!lifecycleId) {
+		return (
+			<LifecyclesPage>
+				{defaultLifecyclesError ? (
+					<ErrorDisplay onReload={refetchDefaultLifecycles} spacer />
+				) : (
+					<ConfigureLifecycleEmptyState />
+				)}
 			</LifecyclesPage>
 		);
 	}
@@ -260,15 +306,15 @@ const BaseLifecycle = () => {
 			>
 				<BasePage.Header
 					breadcrumbs={[
-						breadcrumbs.getHome({
-							channelId: channelId!,
-							groupId: groupId!,
-							label: selectedChannel?.name,
-						}),
-						breadcrumbs.getLifecycles({
-							channelId: channelId!,
-							groupId: groupId!,
-						}),
+						breadcrumbs.getHome(
+							{
+								channelId: channelId!,
+								groupId: groupId!,
+								label: selectedChannel?.name,
+							},
+							config
+						),
+						breadcrumbs.getLifecycles(config),
 						...(lifecycle?.name
 							? [
 									breadcrumbs.getEntityName({

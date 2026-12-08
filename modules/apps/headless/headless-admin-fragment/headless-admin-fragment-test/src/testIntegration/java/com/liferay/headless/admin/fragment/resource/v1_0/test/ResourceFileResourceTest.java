@@ -21,11 +21,16 @@ import com.liferay.headless.admin.fragment.client.problem.Problem;
 import com.liferay.headless.admin.fragment.client.resource.v1_0.ResourceFileResource;
 import com.liferay.headless.admin.fragment.client.resource.v1_0.ResourceFolderResource;
 import com.liferay.headless.admin.fragment.resource.v1_0.test.util.URLFetchSecurityCompanyConfigurationUtil;
+import com.liferay.headless.batch.engine.client.dto.v1_0.FailedItem;
+import com.liferay.headless.batch.engine.client.dto.v1_0.ImportTask;
 import com.liferay.petra.function.UnsafeRunnable;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Repository;
@@ -37,7 +42,7 @@ import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.servlet.HttpHeaders;
 import com.liferay.portal.kernel.test.TestInfo;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.HTTPTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -46,18 +51,19 @@ import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.Base64;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.FileUtil;
+import com.liferay.portal.kernel.util.FriendlyURLNormalizerUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import com.sun.net.httpserver.Headers;
@@ -72,6 +78,7 @@ import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.URL;
 
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -96,10 +103,9 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@BeforeClass
 	public static void setUpClass() throws Exception {
@@ -248,13 +254,20 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 
 	@Override
 	@Test
-	@TestInfo({"LPD-88395", "LPD-107149", "LPD-110076"})
+	@TestInfo(
+		{
+			"LPD-88395", "LPD-107149", "LPD-107755", "LPD-110076", "LPD-118566",
+			"LPD-118781"
+		}
+	)
 	public void testPostSiteResourceFile() throws Exception {
 		super.testPostSiteResourceFile();
 
 		_testPostSiteResourceFile();
 		_testPostSiteResourceFileBatch();
+		_testPostSiteResourceFileBatchFailedItems();
 		_testPostSiteResourceFileBatchFileURLReferenceURLFetchSecurity();
+		_testPostSiteResourceFileBatchWithMarketplaceFragmentSet();
 		_testPostSiteResourceFileDuplicateExternalReferenceCodeProblemException();
 		_testPostSiteResourceFileFileURLReferenceFileBase64();
 		_testPostSiteResourceFileFileURLReferenceFileBase64AndURL();
@@ -270,6 +283,11 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 		_testPostSiteResourceFileFragmentSetExternalReferenceCode();
 		_testPostSiteResourceFileFragmentSetExternalReferenceCodeNullProblemException();
 		_testPostSiteResourceFileFragmentSetNonexistentProblemException();
+		_testPostSiteResourceFileFriendlyUrlPath();
+		_testPostSiteResourceFileFriendlyUrlPathDuplicateProblemException();
+		_testPostSiteResourceFileFriendlyUrlPathNull();
+		_testPostSiteResourceFileNameDuplicateProblemException();
+		_testPostSiteResourceFileNameDuplicateResourceFolderProblemException();
 		_testPostSiteResourceFileNameNullProblemException();
 		_testPostSiteResourceFileResourceFolderAndResourceFolderExternalReferenceCode();
 		_testPostSiteResourceFileResourceFolderExternalReferenceCode();
@@ -280,7 +298,12 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 
 	@Override
 	@Test
-	@TestInfo({"LPD-88395", "LPD-102182", "LPD-107149", "LPD-110076"})
+	@TestInfo(
+		{
+			"LPD-88395", "LPD-102182", "LPD-107149", "LPD-107755", "LPD-110076",
+			"LPD-118566"
+		}
+	)
 	public void testPutSiteResourceFile() throws Exception {
 		_testPutSiteResourceFile();
 		_testPutSiteResourceFileBatch();
@@ -290,7 +313,12 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 		_testPutSiteResourceFileFileURLReferenceNullProblemException();
 		_testPutSiteResourceFileFileURLReferenceURL();
 		_testPutSiteResourceFileFileURLReferenceURLFetchSecurity();
+		_testPutSiteResourceFileFriendlyUrlPath();
+		_testPutSiteResourceFileFriendlyUrlPathDuplicateProblemException();
+		_testPutSiteResourceFileFriendlyUrlPathNull();
 		_testPutSiteResourceFileName();
+		_testPutSiteResourceFileNameDuplicateProblemException();
+		_testPutSiteResourceFileNameDuplicateResourceFolderProblemException();
 		_testPutSiteResourceFileNameNullProblemException();
 		_testPutSiteResourceFilePortletFileProblemException();
 		_testPutSiteResourceFileResourceFolderExternalReferenceCode();
@@ -448,10 +476,17 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 	private FragmentCollection _addFragmentCollection(long groupId)
 		throws Exception {
 
+		return _addFragmentCollection(groupId, false);
+	}
+
+	private FragmentCollection _addFragmentCollection(
+			long groupId, boolean marketplace)
+		throws Exception {
+
 		return _fragmentCollectionLocalService.addFragmentCollection(
 			RandomTestUtil.randomString(), TestPropsValues.getUserId(), groupId,
 			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null,
-			false, ServiceContextTestUtil.getServiceContext(groupId));
+			marketplace, ServiceContextTestUtil.getServiceContext(groupId));
 	}
 
 	private FileEntry _addPortletFileEntry() throws Exception {
@@ -659,16 +694,26 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 	private String _exportResourceFilesToJSON(String siteExternalReferenceCode)
 		throws Exception {
 
+		return _exportResourceFilesToJSON(null, siteExternalReferenceCode);
+	}
+
+	private String _exportResourceFilesToJSON(
+			String filterString, String siteExternalReferenceCode)
+		throws Exception {
+
+		String endpoint = StringBundler.concat(
+			"headless-admin-fragment/v1.0/sites/", siteExternalReferenceCode,
+			"/resource-files/export-batch?contentType=JSON",
+			"&batchNestedFields=fileURLReference.fileBase64,",
+			"fragmentSet,resourceFolder");
+
+		if (filterString != null) {
+			endpoint = StringBundler.concat(
+				endpoint, "&filter=", URLCodec.encodeURL(filterString));
+		}
+
 		JSONObject exportTaskJSONObject = _waitForFinish(
-			HTTPTestUtil.invokeToJSONObject(
-				null,
-				StringBundler.concat(
-					"headless-admin-fragment/v1.0/sites/",
-					siteExternalReferenceCode,
-					"/resource-files/export-batch?contentType=JSON",
-					"&batchNestedFields=fileURLReference.fileBase64,",
-					"fragmentSet,resourceFolder"),
-				Http.Method.POST));
+			HTTPTestUtil.invokeToJSONObject(null, endpoint, Http.Method.POST));
 
 		try (InputStream inputStream = HTTPTestUtil.invokeToInputStream(
 				null,
@@ -1553,6 +1598,9 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 					irrelevantGroup.getGroupId()));
 
 		Assert.assertEquals(
+			postResourceFile.getFriendlyUrlPath(),
+			importedResourceFile.getFriendlyUrlPath());
+		Assert.assertEquals(
 			postResourceFile.getName(), importedResourceFile.getName());
 
 		ResourceFolder importedResourceFolder =
@@ -1565,6 +1613,71 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 		_assertContent(
 			bytes, postResourceFile.getExternalReferenceCode(),
 			irrelevantGroup.getGroupId());
+	}
+
+	private void _testPostSiteResourceFileBatchFailedItems() throws Exception {
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(_getFragmentSetExternalReferenceCode()));
+		ResourceFolder postResourceFolder = _postSiteResourceFolder(
+			_getFragmentSetExternalReferenceCode());
+
+		ResourceFile resourceFile1 = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile1.setExternalReferenceCode(
+			postResourceFile.getExternalReferenceCode());
+
+		ResourceFile resourceFile2 = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile2.setName(postResourceFile.getName());
+
+		ResourceFile resourceFile3 = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile3.setName(postResourceFolder.getName());
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.batch.engine.internal." +
+					"BatchEngineImportTaskExecutorImpl",
+				LoggerTestUtil.ERROR)) {
+
+			JSONObject jsonObject = waitForFinish(
+				"COMPLETED",
+				HTTPTestUtil.invokeToJSONObject(
+					JSONUtil.putAll(
+						JSONFactoryUtil.createJSONObject(
+							resourceFile1.toString()),
+						JSONFactoryUtil.createJSONObject(
+							resourceFile2.toString()),
+						JSONFactoryUtil.createJSONObject(
+							resourceFile3.toString())
+					).toString(),
+					StringBundler.concat(
+						"headless-admin-fragment/v1.0/sites/",
+						testGroup.getExternalReferenceCode(),
+						"/resource-files/batch",
+						"?importStrategy=ON_ERROR_CONTINUE"),
+					Http.Method.POST));
+
+			ImportTask importTask = importTaskResource.getImportTask(
+				jsonObject.getLong("id"));
+
+			Assert.assertEquals(
+				Arrays.asList(
+					StringBundler.concat(
+						"Duplicate file entry external reference code ",
+						postResourceFile.getExternalReferenceCode(),
+						" in group ", testGroup.getGroupId()),
+					"A file entry already exists with title " +
+						postResourceFile.getName(),
+					"A folder already exists with name " +
+						postResourceFolder.getName()),
+				TransformUtil.transformToList(
+					importTask.getFailedItems(), FailedItem::getMessage));
+		}
 	}
 
 	private void _testPostSiteResourceFileBatchFileURLReferenceURLFetchSecurity()
@@ -1610,6 +1723,66 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 				fetchPortletFileEntryByExternalReferenceCode(
 					resourceFile.getExternalReferenceCode(),
 					testGroup.getGroupId()));
+	}
+
+	private void _testPostSiteResourceFileBatchWithMarketplaceFragmentSet()
+		throws Exception {
+
+		FragmentCollection marketplaceFragmentCollection =
+			_addFragmentCollection(testGroup.getGroupId(), true);
+
+		ResourceFile marketplaceResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(
+					marketplaceFragmentCollection.getExternalReferenceCode()));
+
+		FragmentCollection nonmarketplaceFragmentCollection =
+			_addFragmentCollection(testGroup.getGroupId());
+
+		ResourceFile nonmarketplaceResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(
+					nonmarketplaceFragmentCollection.
+						getExternalReferenceCode()));
+
+		Group group = GroupTestUtil.addGroup();
+
+		try (SafeCloseable safeCloseable =
+				LazyReferencingTestUtil.setLazyReferencingWithSafeCloseable(
+					true)) {
+
+			waitForFinish(
+				"COMPLETED",
+				HTTPTestUtil.invokeToJSONObject(
+					_exportResourceFilesToJSON(
+						"marketplace ne true",
+						testGroup.getExternalReferenceCode()),
+					"headless-admin-fragment/v1.0/sites/" +
+						group.getExternalReferenceCode() +
+							"/resource-files/batch?createStrategy=INSERT",
+					Http.Method.POST));
+		}
+
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntryByExternalReferenceCode(
+				group.getGroupId(),
+				marketplaceResourceFile.getExternalReferenceCode()));
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntryByExternalReferenceCode(
+				group.getGroupId(),
+				nonmarketplaceResourceFile.getExternalReferenceCode()));
+		Assert.assertNull(
+			_fragmentCollectionLocalService.
+				fetchFragmentCollectionByExternalReferenceCode(
+					marketplaceFragmentCollection.getExternalReferenceCode(),
+					group.getGroupId()));
+		Assert.assertNotNull(
+			_fragmentCollectionLocalService.
+				fetchFragmentCollectionByExternalReferenceCode(
+					nonmarketplaceFragmentCollection.getExternalReferenceCode(),
+					group.getGroupId()));
 	}
 
 	private void _testPostSiteResourceFileDuplicateExternalReferenceCodeProblemException()
@@ -1889,6 +2062,89 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 			() -> resourceFileResource.postSiteResourceFile(
 				testGroup.getExternalReferenceCode(), resourceFile),
 			fragmentSetExternalReferenceCode);
+	}
+
+	private void _testPostSiteResourceFileFriendlyUrlPath() throws Exception {
+		ResourceFile resourceFile = randomResourceFile();
+
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), resourceFile);
+
+		Assert.assertEquals(
+			resourceFile.getFriendlyUrlPath(),
+			postResourceFile.getFriendlyUrlPath());
+	}
+
+	private void _testPostSiteResourceFileFriendlyUrlPathDuplicateProblemException()
+		throws Exception {
+
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), randomResourceFile());
+
+		ResourceFile resourceFile = randomResourceFile();
+
+		resourceFile.setFriendlyUrlPath(postResourceFile.getFriendlyUrlPath());
+
+		_assertProblemException(
+			"CONFLICT", "a-resource-file-with-that-friendly-url-already-exists",
+			() -> resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), resourceFile));
+	}
+
+	private void _testPostSiteResourceFileFriendlyUrlPathNull()
+		throws Exception {
+
+		ResourceFile resourceFile = randomResourceFile();
+
+		resourceFile.setFriendlyUrlPath((String)null);
+		resourceFile.setName(RandomTestUtil.randomString());
+
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), resourceFile);
+
+		Assert.assertEquals(
+			FriendlyURLNormalizerUtil.normalizeWithPeriodsAndSlashes(
+				resourceFile.getName()),
+			postResourceFile.getFriendlyUrlPath());
+	}
+
+	private void _testPostSiteResourceFileNameDuplicateProblemException()
+		throws Exception {
+
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(_getFragmentSetExternalReferenceCode()));
+
+		ResourceFile resourceFile = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile.setName(postResourceFile.getName());
+
+		_assertProblemException(
+			"CONFLICT", "a-resource-file-with-that-name-already-exists",
+			() -> resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), resourceFile));
+	}
+
+	private void _testPostSiteResourceFileNameDuplicateResourceFolderProblemException()
+		throws Exception {
+
+		ResourceFolder postResourceFolder = _postSiteResourceFolder(
+			_getFragmentSetExternalReferenceCode());
+
+		ResourceFile resourceFile = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile.setName(postResourceFolder.getName());
+
+		_assertProblemException(
+			"CONFLICT", "a-resource-folder-with-that-name-already-exists",
+			() -> resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), resourceFile));
 	}
 
 	private void _testPostSiteResourceFileNameNullProblemException()
@@ -2174,6 +2430,9 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 			irrelevantGroup.getExternalReferenceCode());
 
 		Assert.assertEquals(
+			putResourceFile.getFriendlyUrlPath(),
+			importedResourceFile.getFriendlyUrlPath());
+		Assert.assertEquals(
 			putResourceFile.getName(), importedResourceFile.getName());
 
 		_assertContent(
@@ -2360,6 +2619,63 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 			testGroup.getGroupId());
 	}
 
+	private void _testPutSiteResourceFileFriendlyUrlPath() throws Exception {
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), randomResourceFile());
+
+		ResourceFile resourceFile = randomResourceFile();
+
+		ResourceFile putResourceFile = resourceFileResource.putSiteResourceFile(
+			testGroup.getExternalReferenceCode(),
+			postResourceFile.getExternalReferenceCode(), resourceFile);
+
+		Assert.assertEquals(
+			resourceFile.getFriendlyUrlPath(),
+			putResourceFile.getFriendlyUrlPath());
+	}
+
+	private void _testPutSiteResourceFileFriendlyUrlPathDuplicateProblemException()
+		throws Exception {
+
+		ResourceFile postResourceFile1 =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), randomResourceFile());
+		ResourceFile postResourceFile2 =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), randomResourceFile());
+
+		ResourceFile resourceFile = randomResourceFile();
+
+		resourceFile.setFriendlyUrlPath(postResourceFile1.getFriendlyUrlPath());
+
+		_assertProblemException(
+			"CONFLICT", "a-resource-file-with-that-friendly-url-already-exists",
+			() -> resourceFileResource.putSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				postResourceFile2.getExternalReferenceCode(), resourceFile));
+	}
+
+	private void _testPutSiteResourceFileFriendlyUrlPathNull()
+		throws Exception {
+
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(), randomResourceFile());
+
+		ResourceFile resourceFile = randomResourceFile();
+
+		resourceFile.setFriendlyUrlPath((String)null);
+
+		ResourceFile putResourceFile = resourceFileResource.putSiteResourceFile(
+			testGroup.getExternalReferenceCode(),
+			postResourceFile.getExternalReferenceCode(), resourceFile);
+
+		Assert.assertEquals(
+			postResourceFile.getFriendlyUrlPath(),
+			putResourceFile.getFriendlyUrlPath());
+	}
+
 	private void _testPutSiteResourceFileName() throws Exception {
 		FragmentCollection fragmentCollection = _addFragmentCollection(
 			testGroup.getGroupId());
@@ -2413,6 +2729,53 @@ public class ResourceFileResourceTest extends BaseResourceFileResourceTestCase {
 		_assertContent(
 			bytes, postResourceFile.getExternalReferenceCode(),
 			testGroup.getGroupId());
+	}
+
+	private void _testPutSiteResourceFileNameDuplicateProblemException()
+		throws Exception {
+
+		ResourceFile postResourceFile1 =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(_getFragmentSetExternalReferenceCode()));
+		ResourceFile postResourceFile2 =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(_getFragmentSetExternalReferenceCode()));
+
+		ResourceFile resourceFile = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile.setName(postResourceFile1.getName());
+
+		_assertProblemException(
+			"CONFLICT", "a-resource-file-with-that-name-already-exists",
+			() -> resourceFileResource.putSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				postResourceFile2.getExternalReferenceCode(), resourceFile));
+	}
+
+	private void _testPutSiteResourceFileNameDuplicateResourceFolderProblemException()
+		throws Exception {
+
+		ResourceFolder postResourceFolder = _postSiteResourceFolder(
+			_getFragmentSetExternalReferenceCode());
+
+		ResourceFile postResourceFile =
+			resourceFileResource.postSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				_randomResourceFile(_getFragmentSetExternalReferenceCode()));
+
+		ResourceFile resourceFile = _randomResourceFile(
+			_getFragmentSetExternalReferenceCode());
+
+		resourceFile.setName(postResourceFolder.getName());
+
+		_assertProblemException(
+			"CONFLICT", "a-resource-folder-with-that-name-already-exists",
+			() -> resourceFileResource.putSiteResourceFile(
+				testGroup.getExternalReferenceCode(),
+				postResourceFile.getExternalReferenceCode(), resourceFile));
 	}
 
 	private void _testPutSiteResourceFileNameNullProblemException()

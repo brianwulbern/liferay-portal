@@ -25,7 +25,7 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.ZipFileTestUtil;
-import com.liferay.portal.kernel.zip.ZipWriterFactory;
+import com.liferay.portal.kernel.zip.ZipWriter;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
@@ -93,8 +93,6 @@ public class BatchEngineUnitProcessorTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 2, logEntries.size());
-
 			LogEntry logEntry1 = logEntries.get(0);
 
 			Assert.assertEquals(LoggerTestUtil.ERROR, logEntry1.getPriority());
@@ -114,6 +112,8 @@ public class BatchEngineUnitProcessorTest {
 				logEntryMessage2,
 				logEntryMessage2.startsWith(
 					"Unable to update batch engine import task"));
+
+			Assert.assertEquals(logEntries.toString(), 2, logEntries.size());
 		}
 
 		try (SafeCloseable safeCloseable =
@@ -275,7 +275,7 @@ public class BatchEngineUnitProcessorTest {
 			dirName, StringPool.SLASH);
 
 		return ZipFileTestUtil.toInputStream(
-			basePath, _bundle, _zipWriterFactory.getZipWriter());
+			basePath, _bundle, new ZipWriter());
 	}
 
 	private static final String
@@ -303,8 +303,5 @@ public class BatchEngineUnitProcessorTest {
 
 	@Inject
 	private UserLocalService _userLocalService;
-
-	@Inject
-	private ZipWriterFactory _zipWriterFactory;
 
 }

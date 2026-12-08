@@ -14,11 +14,10 @@ import com.liferay.contacts.exception.EntryEmailAddressException;
 import com.liferay.contacts.model.Entry;
 import com.liferay.contacts.service.EntryLocalService;
 import com.liferay.contacts.service.EntryService;
-import com.liferay.contacts.util.ContactsUtil;
 import com.liferay.contacts.web.internal.constants.ContactsPortletKeys;
+import com.liferay.contacts.web.internal.util.ContactsUtil;
 import com.liferay.document.library.kernel.service.DLAppService;
 import com.liferay.petra.function.transform.TransformUtil;
-import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.AddressCityException;
 import com.liferay.portal.kernel.exception.AddressStreetException;
@@ -107,6 +106,8 @@ import java.io.InputStream;
 
 import java.net.URLEncoder;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashSet;
@@ -124,7 +125,6 @@ import org.osgi.service.component.annotations.Reference;
  * @deprecated As of Cavanaugh (7.4.x)
  */
 @Component(
-	configurationPid = "com.liferay.users.admin.configuration.UserFileUploadsConfiguration",
 	property = {
 		"com.liferay.portlet.add-default-resource=true",
 		"com.liferay.portlet.css-class-wrapper=contacts-portlet",
@@ -239,8 +239,10 @@ public class ContactsCenterPortlet extends MVCPortlet {
 
 		PortletResponseUtil.sendFile(
 			resourceRequest, resourceResponse,
-			URLEncoder.encode(user.getFullName(), "UTF-8") + ".vcf",
-			vCard.getBytes(StringPool.UTF8), "text/x-vcard; charset=UTF-8");
+			URLEncoder.encode(user.getFullName(), StandardCharsets.UTF_8) +
+				".vcf",
+			vCard.getBytes(StandardCharsets.UTF_8),
+			"text/x-vcard; charset=UTF-8");
 	}
 
 	public void exportVCards(
@@ -255,7 +257,8 @@ public class ContactsCenterPortlet extends MVCPortlet {
 
 		PortletResponseUtil.sendFile(
 			resourceRequest, resourceResponse, "vcards.vcf",
-			vCards.getBytes(StringPool.UTF8), "text/x-vcard; charset=UTF-8");
+			vCards.getBytes(StandardCharsets.UTF_8),
+			"text/x-vcard; charset=UTF-8");
 	}
 
 	public void getContact(

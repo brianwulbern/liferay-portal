@@ -1,36 +1,15 @@
 import LifecycleDetailsPanel from '../LifecycleDetailsPanel';
 import BasePage from 'shared/components/base-page';
-import mockStore from 'test/mock-store';
 import React from 'react';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	within,
-} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, within} from 'test/render';
 import {ILifecycleDetail} from 'shared/api/lifecycle';
-import {MemoryRouter} from 'react-router-dom';
-import {Provider} from 'react-redux';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
+import {mockCurrentUser, WorkspacePage} from 'test/mock-page-context';
 import {useRequest} from 'shared/hooks/useRequest';
-
-jest.unmock('react-dom');
 
 jest.mock('shared/hooks/useRequest', () => ({
 	useRequest: jest.fn(),
 }));
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: jest.fn(),
-}));
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '123', groupId: '23'}),
-}));
-
-const mockedUseCurrentUser = useCurrentUser as jest.Mock;
 const mockedUseRequest = useRequest as jest.Mock;
 
 const LIFECYCLE: ILifecycleDetail = {
@@ -109,11 +88,9 @@ const renderPanel = (
 	props: Partial<React.ComponentProps<typeof LifecycleDetailsPanel>> = {}
 ) =>
 	render(
-		<Provider store={mockStore()}>
-			<MemoryRouter>
-				<Panel {...props} />
-			</MemoryRouter>
-		</Provider>
+		<WorkspacePage channelId="123" groupId="23">
+			<Panel {...props} />
+		</WorkspacePage>
 	);
 
 const openStagesTab = () =>
@@ -123,7 +100,7 @@ describe('LifecycleDetailsPanel', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 
-		mockedUseCurrentUser.mockReturnValue({isAdmin: () => true});
+		mockCurrentUser();
 
 		mockLifecycle(LIFECYCLE);
 	});
@@ -199,12 +176,12 @@ describe('LifecycleDetailsPanel', () => {
 		openStagesTab();
 
 		expect(screen.getAllByText(/^stage info$/i)).toHaveLength(2);
-		expect(screen.getByText('Aware')).toBeInTheDocument();
-		expect(screen.getByText('Engaged')).toBeInTheDocument();
+		expect(screen.getByText(/^aware$/i)).toBeInTheDocument();
+		expect(screen.getByText(/^engaged$/i)).toBeInTheDocument();
 		expect(
 			screen
-				.getByText('Aware')
-				.compareDocumentPosition(screen.getByText('Engaged')) &
+				.getByText(/^aware$/i)
+				.compareDocumentPosition(screen.getByText(/^engaged$/i)) &
 				Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 	});
@@ -223,7 +200,7 @@ describe('LifecycleDetailsPanel', () => {
 
 		openStagesTab();
 
-		const awareCard = screen.getByText('Aware').closest('.card')!;
+		const awareCard = screen.getByText(/^aware$/i).closest('.card')!;
 
 		expect(
 			within(awareCard as HTMLElement).getByText(/^stage trigger$/i)
@@ -246,7 +223,7 @@ describe('LifecycleDetailsPanel', () => {
 
 		openStagesTab();
 
-		const engagedCard = screen.getByText('Engaged').closest('.card')!;
+		const engagedCard = screen.getByText(/^engaged$/i).closest('.card')!;
 
 		expect(
 			within(engagedCard as HTMLElement).queryByText(/^stage trigger$/i)

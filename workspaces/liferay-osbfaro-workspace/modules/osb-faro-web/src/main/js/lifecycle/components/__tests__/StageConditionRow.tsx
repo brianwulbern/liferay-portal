@@ -1,11 +1,9 @@
 import React from 'react';
 import StageConditionRow from '../StageConditionRow';
 import {createStageCondition} from 'lifecycle/utils/stageConfiguration';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from 'test/render';
 import {ICatalogField} from 'shared/api/catalog';
 import {IStageCondition} from 'lifecycle/utils/stageConfiguration';
-
-jest.unmock('react-dom');
 
 const mockFields: ICatalogField[] = [
 	{
@@ -51,7 +49,7 @@ describe('StageConditionRow', () => {
 	it('renders the account label and the attribute picker', () => {
 		renderRow();
 
-		expect(screen.getByText('Account')).toBeInTheDocument();
+		expect(screen.getByText(/^account$/i)).toBeInTheDocument();
 		expect(screen.getByText('Select Attribute')).toBeInTheDocument();
 	});
 
@@ -61,7 +59,7 @@ describe('StageConditionRow', () => {
 		renderRow({onChange});
 
 		fireEvent.click(screen.getByText('Select Attribute'));
-		fireEvent.click(screen.getByText('Industry'));
+		fireEvent.click(screen.getByText(/^industry$/i));
 
 		expect(onChange).toHaveBeenCalledWith({
 			conditionValue: null,
@@ -132,14 +130,6 @@ describe('StageConditionRow', () => {
 		const {container} = renderRow();
 
 		expect(container.querySelector('.has-error')).toBeNull();
-	});
-
-	it('wraps its pickers onto new lines when they run out of room', () => {
-		const {container} = renderRow();
-
-		expect(
-			container.querySelector('.stage-configuration-panel__condition')
-		).toHaveClass('flex-wrap');
 	});
 
 	describe('with a date attribute', () => {

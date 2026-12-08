@@ -3,15 +3,12 @@ import mockStore from 'test/mock-store';
 import React from 'react';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {InMemoryCache} from '@apollo/client';
-import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {mockPreferenceReq} from 'test/graphql-data';
 import {noop} from 'lodash';
 import {Provider} from 'react-redux';
 import {useModal} from '@clayui/modal';
 import {waitForModal} from 'test/render-modal';
-
-jest.unmock('react-dom');
 
 // Mock DateRangeInput to simplify the test and avoid complex portal/calendar
 // logic. Tests that pin the displayed range opt into rendering the real input
@@ -64,25 +61,16 @@ const TestModal = props => {
 
 const Wrapper = ({children, mocks = [mockPreferenceReq()]}) => (
 	<Provider store={mockStore()}>
-		<MemoryRouter initialEntries={['/workspace/123/456/2000']}>
-			<Routes>
-				<Route
-					element={
-						<MockedProvider
-							cache={
-								new InMemoryCache({
-									addTypename: false
-								})
-							}
-							mocks={mocks}
-						>
-							{children}
-						</MockedProvider>
-					}
-					path='/workspace/:groupId/:channelId/:assetId'
-				/>
-			</Routes>
-		</MemoryRouter>
+		<MockedProvider
+			cache={
+				new InMemoryCache({
+					addTypename: false
+				})
+			}
+			mocks={mocks}
+		>
+			{children}
+		</MockedProvider>
 	</Provider>
 );
 

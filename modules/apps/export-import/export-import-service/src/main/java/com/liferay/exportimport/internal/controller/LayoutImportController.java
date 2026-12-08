@@ -11,6 +11,7 @@ import com.liferay.exportimport.constants.ExportImportConstants;
 import com.liferay.exportimport.controller.PortletImportController;
 import com.liferay.exportimport.internal.lar.GroupImporter;
 import com.liferay.exportimport.internal.lar.PortletLayoutListenerHelper;
+import com.liferay.exportimport.internal.util.GroupExportImportParameterUtil;
 import com.liferay.exportimport.internal.util.ManifestXMLFilePathUtil;
 import com.liferay.exportimport.kernel.controller.ExportImportController;
 import com.liferay.exportimport.kernel.controller.ImportController;
@@ -41,12 +42,12 @@ import com.liferay.exportimport.portlet.data.handler.provider.PortletDataHandler
 import com.liferay.exportimport.portlet.element.handler.PortletElementHandler;
 import com.liferay.exportimport.portlet.element.handler.PortletElementHandlerFactory;
 import com.liferay.exportimport.report.service.ExportImportReportEntryLocalService;
-import com.liferay.layout.admin.kernel.visibility.LayoutVisibilityManager;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.exception.LayoutPrototypeException;
 import com.liferay.portal.kernel.exception.LocaleException;
 import com.liferay.portal.kernel.exception.NoSuchLayoutSetPrototypeException;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
@@ -86,7 +87,6 @@ import com.liferay.portal.kernel.xml.Node;
 import com.liferay.portal.kernel.xml.SAXReaderUtil;
 import com.liferay.portal.kernel.xml.XPath;
 import com.liferay.portal.kernel.zip.ZipReader;
-import com.liferay.portal.kernel.zip.ZipReaderFactory;
 import com.liferay.segments.model.SegmentsExperience;
 import com.liferay.site.model.adapter.StagedGroup;
 import com.liferay.staging.StagingGroupHelper;
@@ -151,7 +151,7 @@ public class LayoutImportController implements ImportController {
 			LayoutSet layoutSet = _layoutSetLocalService.getLayoutSet(
 				targetGroupId, privateLayout);
 
-			try (ZipReader zipReader = _zipReaderFactory.getZipReader(file)) {
+			try (ZipReader zipReader = new ZipReader(file)) {
 				validateFile(
 					layoutSet.getCompanyId(), targetGroupId,
 					ManifestXMLFilePathUtil.MANIFEST_XML_FILE_PATH,
@@ -199,7 +199,7 @@ public class LayoutImportController implements ImportController {
 				exportImportConfiguration.getExportImportConfigurationId());
 			ExportImportThreadLocal.setLayoutImportInProcess(true);
 
-			try (ZipReader zipReader = _zipReaderFactory.getZipReader(file)) {
+			try (ZipReader zipReader = new ZipReader(file)) {
 				portletDataContext = getPortletDataContext(
 					exportImportConfiguration, zipReader);
 
@@ -284,7 +284,7 @@ public class LayoutImportController implements ImportController {
 
 			MissingReferences missingReferences = null;
 
-			try (ZipReader zipReader = _zipReaderFactory.getZipReader(file)) {
+			try (ZipReader zipReader = new ZipReader(file)) {
 				validateFile(
 					layoutSet.getCompanyId(), targetGroupId,
 					ManifestXMLFilePathUtil.MANIFEST_XML_FILE_PATH,
@@ -885,8 +885,8 @@ public class LayoutImportController implements ImportController {
 				headerElement.attributeValue("type-uuid"));
 
 			if (headerElement.attribute("theme-id") != null) {
-				if (!_layoutVisibilityManager.isPrivateLayoutsEnabled(
-						group.getCompanyId())) {
+				if (!FeatureFlagManagerUtil.isEnabled(
+						group.getCompanyId(), "LPD-38869")) {
 
 					_updateLayoutSetTheme(
 						group.getGroupId(), headerElement, false);
@@ -942,6 +942,14 @@ public class LayoutImportController implements ImportController {
 		for (Element groupElement : groupsElement.elements()) {
 			StagedModelDataHandlerUtil.importStagedModel(
 				portletDataContext, groupElement);
+		}
+
+		if (permissions &&
+			GroupExportImportParameterUtil.isGroupScoped(portletDataContext)) {
+
+			portletDataContext.importPermissions(
+				Group.class, portletDataContext.getSourceGroupId(),
+				portletDataContext.getGroupId());
 		}
 
 		// Portlet layout listeners
@@ -1135,9 +1143,6 @@ public class LayoutImportController implements ImportController {
 	private LayoutSetPrototypeLocalService _layoutSetPrototypeLocalService;
 
 	@Reference
-	private LayoutVisibilityManager _layoutVisibilityManager;
-
-	@Reference
 	private PermissionImporter _permissionImporter;
 
 	@Reference
@@ -1160,8 +1165,5 @@ public class LayoutImportController implements ImportController {
 
 	@Reference
 	private Staging _staging;
-
-	@Reference
-	private ZipReaderFactory _zipReaderFactory;
 
 }

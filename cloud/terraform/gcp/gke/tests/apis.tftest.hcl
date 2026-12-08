@@ -36,7 +36,7 @@ run "should_enable_required_project_apis" {
 		error_message="Project APIs must not be disabled on destroy"
 	}
 	assert {
-		condition=length(google_project_service.apis) == 20
+		condition=length(google_project_service.apis) == 21
 		error_message="All required project APIs must be enabled"
 	}
 	command=plan
@@ -53,6 +53,7 @@ run "should_grant_storage_transfer_agent_roles" {
 	command=plan
 }
 variables {
+	database_engine="postgresql"
 	deployment_name="liferay-test"
 	project_id="liferay-test-project"
 	region="us-central1"

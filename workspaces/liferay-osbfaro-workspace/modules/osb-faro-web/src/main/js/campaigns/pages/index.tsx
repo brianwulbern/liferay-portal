@@ -9,36 +9,25 @@ import OverviewSection from '../components/OverviewSection';
 import React, {useContext} from 'react';
 import {ChannelContext} from 'shared/context/channel';
 import {DropdownRangeKey} from 'shared/components/dropdown-range-key/DropdownRangeKey';
-import {omit, pickBy} from 'lodash';
-import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {RangeSelectors} from 'shared/types';
-import {removeUriQueryParam, setUriQueryValues} from 'shared/util/router';
 import {SectionHeader} from 'shared/components/SectionHeader';
 import {useAccountFilter} from 'shared/hooks/useAccountFilter';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useDataSources} from 'shared/context/dataSources';
-import {useHistoryAdapter} from 'shared/hooks/useHistoryAdapter';
-import {useParams} from 'react-router-dom';
-import {useQueryRangeSelectors} from 'shared/hooks/useQueryRangeSelectors';
+import {useRangeQueryValues} from 'shared/hooks/useRangeQueryValues';
+import {useRangeSelectorChange} from 'shared/hooks/useRangeSelectorChange';
 import {useRequest} from 'shared/hooks/useRequest';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const Campaigns: React.FC = () => {
-	const {accountId, accountName, setAccount} = useAccountFilter();
-	const currentUser = useCurrentUser();
-	const history = useHistoryAdapter();
-	const {selectedChannel} = useContext(ChannelContext);
+	const config = usePageConfig();
 
-	const {channelId, groupId} = useParams();
+	const {accountId, accountName, setAccount} = useAccountFilter();
+	const {channelId, currentUser, groupId} = config;
+	const {selectedChannel} = useContext(ChannelContext);
 
 	const {empty: noDataSources, loading: dataSourcesLoading} =
 		useDataSources();
 
-	const rangeSelectors = useQueryRangeSelectors();
-
-	const rangeQueryValues = pickBy(rangeSelectors);
-
-	// `CUSTOM` is a client side sentinel the API answers with a 500, so a
-	// custom range travels as its bounds alone.
+	const {apiRangeParams, rangeSelectors} = useRangeQueryValues();
 
 	const {data: metrics, loading} = useRequest({
 		dataSourceFn: API.campaigns.fetchCampaignMetrics,
@@ -47,33 +36,11 @@ const Campaigns: React.FC = () => {
 			accountId,
 			channelId: channelId!,
 			groupId: groupId!,
-			rangeQueryValues:
-				rangeQueryValues.rangeKey === RangeKeyTimeRanges.CustomRange
-					? omit(rangeQueryValues, 'rangeKey')
-					: rangeQueryValues,
+			rangeQueryValues: apiRangeParams,
 		},
 	});
 
-	const handleRangeSelectorChange = ({
-		rangeEnd,
-		rangeKey,
-		rangeStart,
-	}: RangeSelectors) => {
-
-		// The bounds belong to a custom range only, so drop the previous ones
-		// before writing rather than leaving them behind to narrow a preset.
-
-		history.push(
-			setUriQueryValues(
-				pickBy({rangeEnd, rangeKey, rangeStart}),
-				removeUriQueryParam(
-					window.location.href,
-					'rangeEnd',
-					'rangeStart'
-				)
-			)
-		);
-	};
+	const {handleRangeSelectorChange} = useRangeSelectorChange();
 
 	const authorized = currentUser.isAdmin();
 
@@ -97,7 +64,6 @@ const Campaigns: React.FC = () => {
 									'please-contact-an-administrator-to-connect-a-data-source-containing-campaign-data'
 								)
 					}
-					groupId={groupId!}
 					title={Liferay.Language.get('no-campaign-data-available')}
 				/>
 			);
@@ -122,11 +88,14 @@ const Campaigns: React.FC = () => {
 		<BasePage documentTitle={title}>
 			<BasePage.Header
 				breadcrumbs={[
-					breadcrumbs.getHome({
-						channelId: channelId!,
-						groupId: groupId!,
-						label: selectedChannel?.name,
-					}),
+					breadcrumbs.getHome(
+						{
+							channelId: channelId!,
+							groupId: groupId!,
+							label: selectedChannel?.name,
+						},
+						config
+					),
 				]}
 				groupId={groupId!}
 			>
@@ -138,10 +107,12 @@ const Campaigns: React.FC = () => {
 			{!dataSourcesLoading && !noDataSources && (
 				<BasePage.SubHeader>
 					<AccountDropdown
+						campaignTouched
 						className="mr-2"
 						initialAccountId={accountId}
 						initialAccountName={accountName}
 						onFilterChange={setAccount}
+						rangeQueryValues={apiRangeParams}
 					/>
 
 					<div className="d-flex justify-content-end w-100">

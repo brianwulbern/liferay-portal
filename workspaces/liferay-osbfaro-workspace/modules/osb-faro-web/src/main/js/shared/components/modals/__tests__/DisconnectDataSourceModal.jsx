@@ -3,13 +3,15 @@ import React from 'react';
 import {Alert} from 'shared/types';
 import {cleanup, fireEvent, screen, waitFor} from '@testing-library/react';
 import {renderModal} from 'test/render-modal';
+import {addAlert} from 'shared/util/alerts';
 
-jest.unmock('react-dom');
+jest.mock('shared/util/alerts');
+
+afterEach(() => addAlert.mockClear());
 
 const renderDisconnect = (props) =>
 	renderModal((observer) => (
 		<DisconnectDataSourceModal
-			addAlert={jest.fn()}
 			errorMessage="the error"
 			message="Stop syncing?"
 			observer={observer}
@@ -31,13 +33,12 @@ describe('DisconnectDataSourceModal', () => {
 	});
 
 	it('runs the submit of the caller, shows the success alert and closes', async () => {
-		const addAlert = jest.fn();
 		const onClose = jest.fn();
 		const onSubmit = jest.fn(() => Promise.resolve());
 
-		await renderDisconnect({addAlert, onClose, onSubmit});
+		await renderDisconnect({onClose, onSubmit});
 
-		fireEvent.click(screen.getByRole('button', {name: 'Disconnect'}));
+		fireEvent.click(screen.getByRole('button', {name: /^disconnect$/i}));
 
 		await waitFor(() => expect(onClose).toHaveBeenCalled());
 
@@ -50,14 +51,11 @@ describe('DisconnectDataSourceModal', () => {
 	});
 
 	it('shows the error message of the caller when the submit fails', async () => {
-		const addAlert = jest.fn();
-
 		await renderDisconnect({
-			addAlert,
 			onSubmit: jest.fn(() => Promise.reject(new Error('boom'))),
 		});
 
-		fireEvent.click(screen.getByRole('button', {name: 'Disconnect'}));
+		fireEvent.click(screen.getByRole('button', {name: /^disconnect$/i}));
 
 		await waitFor(() =>
 			expect(addAlert).toHaveBeenCalledWith({
@@ -76,7 +74,7 @@ describe('DisconnectDataSourceModal', () => {
 
 		await renderDisconnect({onClose});
 
-		fireEvent.click(screen.getByText('Cancel'));
+		fireEvent.click(screen.getByText(/^cancel$/i));
 
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});

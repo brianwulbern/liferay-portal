@@ -1,15 +1,9 @@
 {{- if and .Values.enabled .Values.gateway.className .Values.gateway.name }}
 {{- $gateway := .Values.gateway }}
-{{- if and $gateway.accessControl.enabled (not $gateway.accessControl.allowedCIDRs) }}
-{{- fail (printf "The value %q must not be empty when %q is true" "gateway.accessControl.allowedCIDRs" "gateway.accessControl.enabled") }}
-{{- end }}
-{{- if $gateway.accessControl.enabled }}
-{{- range $gateway.accessControl.allowedCIDRs }}
-{{- include "liferay.validateCIDR" . }}
-{{- end }}
-{{- end }}
-{{- range $name, $endpoint := .Values.endpoints }}
-{{- include "liferay.validateEndpoint" (dict "endpoint" $endpoint "name" $name) }}
+{{- $allowedRoutes := dict "namespaces" (dict "from" "Same") }}
+{{- if .Values.clientExtensions.separateNamespace.enabled }}
+{{- $namespaces := list .Release.Namespace (include "clientExtensions.namespace" .) }}
+{{- $allowedRoutes = dict "namespaces" (dict "from" "Selector" "selector" (dict "matchExpressions" (list (dict "key" "kubernetes.io/metadata.name" "operator" "In" "values" $namespaces)))) }}
 {{- end }}
 {{- with $gateway.clientTrafficPolicySpec }}
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -82,16 +76,14 @@ spec:
     listeners:
         {{- if not (hasKey .Values.endpoints "http") }}
         -   allowedRoutes:
-                namespaces:
-                    from: Same
+                {{- toYaml $allowedRoutes | nindent 16 }}
             name: http
             port: 80
             protocol: HTTP
         {{- end }}
         {{- range $name, $endpoint := .Values.endpoints }}
         -   allowedRoutes:
-                namespaces:
-                    from: Same
+                {{- toYaml $allowedRoutes | nindent 16 }}
             {{- with $endpoint.hostname }}
             hostname: {{ . | quote }}
             {{- end }}

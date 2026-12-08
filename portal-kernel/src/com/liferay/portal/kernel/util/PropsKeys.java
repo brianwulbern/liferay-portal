@@ -2495,25 +2495,57 @@ public interface PropsKeys {
 	public static final String SITES_EMAIL_MEMBERSHIP_REQUEST_SUBJECT =
 		"sites.email.membership.request.subject";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_ADD_ADVANCED =
 		"sites.form.add.advanced";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_ADD_MAIN = "sites.form.add.main";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_ADD_MISCELLANEOUS =
 		"sites.form.add.miscellaneous";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_ADD_SEO = "sites.form.add.seo";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_UPDATE_ADVANCED =
 		"sites.form.update.advanced";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_UPDATE_MAIN =
 		"sites.form.update.main";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_UPDATE_MISCELLANEOUS =
 		"sites.form.update.miscellaneous";
 
+	/**
+	 * @deprecated As of Cavanaugh (7.4.x), with no direct replacement
+	 */
+	@Deprecated
 	public static final String SITES_FORM_UPDATE_SEO = "sites.form.update.seo";
 
 	public static final String SITES_FRIENDLY_URL_KEYWORDS =
@@ -2675,9 +2707,6 @@ public interface PropsKeys {
 
 	public static final String TRANSACTION_ISOLATION_PORTAL =
 		"transaction.isolation.portal";
-
-	public static final String TRANSACTIONAL_CACHE_ENABLED =
-		"transactional.cache.enable";
 
 	public static final String TRANSACTIONAL_CACHE_NAMES =
 		"transactional.cache.names";

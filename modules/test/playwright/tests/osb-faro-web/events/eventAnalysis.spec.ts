@@ -38,6 +38,7 @@ import {
 import {signInToAnalyticsCloud} from '../main/utils/signInToAnalyticsCloud';
 import {changeTimeFilter} from '../main/utils/time-filter';
 import {
+	searchByTerm,
 	selectPaginationItemsPerPage,
 	selectPaginationPageNumber,
 } from '../main/utils/utils';
@@ -252,12 +253,14 @@ test(
 			await page
 				.getByRole('link', {exact: true, name: 'Attributes'})
 				.click();
+
+			await page.waitForURL(
+				(url) => url.searchParams.get('tab') === 'local'
+			);
 		});
 
 		await test.step('Edit the new attribute', async () => {
-			await page.getByPlaceholder('Search').fill('temp');
-
-			await page.keyboard.press('Enter');
+			await searchByTerm({page, searchTerm: 'temp'});
 
 			await expect(
 				page.getByRole('row', {name: 'temp'}).getByText('NUMBER')
@@ -288,9 +291,11 @@ test(
 				.getByRole('link', {exact: true, name: 'Attributes'})
 				.click();
 
-			await page.getByPlaceholder('Search').fill('temp');
+			await page.waitForURL(
+				(url) => url.searchParams.get('tab') === 'local'
+			);
 
-			await page.keyboard.press('Enter');
+			await searchByTerm({page, searchTerm: 'temp'});
 
 			await expect(
 				page.getByRole('row', {name: 'temp'}).getByText('DATE')
@@ -1361,9 +1366,7 @@ test(
 		// Searching each event name returns it
 
 		for (const eventName of customEventNames) {
-			await page.getByPlaceholder('Search').first().fill(eventName);
-
-			await page.keyboard.press('Enter');
+			await searchByTerm({page, searchTerm: eventName});
 
 			await expect(
 				page.getByRole('link', {name: eventName})
@@ -1379,7 +1382,7 @@ test(
 
 		await page.keyboard.press('Enter');
 
-		await expect(page.getByText('No results were found.')).toBeVisible();
+		await expect(page.getByText('No Results Were Found')).toBeVisible();
 	}
 );
 
@@ -1425,9 +1428,7 @@ test(
 
 		// The event is found when searching for it
 
-		await page.getByPlaceholder('Search').first().fill(customEventName);
-
-		await page.keyboard.press('Enter');
+		await searchByTerm({page, searchTerm: customEventName});
 
 		await expect(customEventLink).toBeVisible();
 
@@ -1777,9 +1778,7 @@ test(
 		// Each attribute is found when searching for it
 
 		for (const {name} of attributes) {
-			await page.getByPlaceholder('Search').fill(name);
-
-			await page.keyboard.press('Enter');
+			await searchByTerm({page, searchTerm: name});
 
 			await expect(
 				page.getByRole('link', {exact: true, name})
@@ -1794,7 +1793,7 @@ test(
 
 		await page.keyboard.press('Enter');
 
-		await expect(page.getByText('No results were found.')).toBeVisible();
+		await expect(page.getByText('No Results Were Found')).toBeVisible();
 	}
 );
 
@@ -2922,6 +2921,8 @@ test(
 
 		await saveButton.click();
 
+		await expect(saveButton).toBeHidden();
+
 		await navigateToACPageViaURL({
 			acPage: ACPage.eventAnalysisPage,
 			channelID: channel.id,
@@ -2971,7 +2972,11 @@ test(
 
 		// Capture the URL of the first analysis, then return to the list
 
+		const listURL = page.url();
+
 		await page.getByRole('link', {name: 'Save Analysis 1'}).click();
+
+		await page.waitForURL((url) => url.href !== listURL);
 
 		const deletedAnalysisURL = page.url();
 
@@ -3003,7 +3008,7 @@ test(
 
 		await page.goto(deletedAnalysisURL);
 
-		await expect(page.getByText('Analysis Not Found')).toBeVisible();
+		await expect(page.getByText('Analysis Was Not Found')).toBeVisible();
 
 		// Bulk delete the remaining analyses
 
@@ -3854,9 +3859,7 @@ test(
 			projectID: project.groupId,
 		});
 
-		await page.getByPlaceholder('Search').fill(eventName);
-
-		await page.keyboard.press('Enter');
+		await searchByTerm({page, searchTerm: eventName});
 
 		await page.getByRole('row', {name: eventName}).hover();
 

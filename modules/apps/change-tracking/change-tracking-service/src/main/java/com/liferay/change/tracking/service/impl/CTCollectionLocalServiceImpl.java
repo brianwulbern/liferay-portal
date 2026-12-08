@@ -17,6 +17,7 @@ import com.liferay.change.tracking.exception.CTCollectionStatusException;
 import com.liferay.change.tracking.exception.CTEnclosureException;
 import com.liferay.change.tracking.exception.CTLocalizedException;
 import com.liferay.change.tracking.exception.CTPublishConflictException;
+import com.liferay.change.tracking.internal.CTCollectionDeletionThreadLocal;
 import com.liferay.change.tracking.internal.CTEnclosureUtil;
 import com.liferay.change.tracking.internal.CTServiceCopier;
 import com.liferay.change.tracking.internal.CTServiceRegistry;
@@ -136,7 +137,6 @@ import org.osgi.service.component.annotations.Reference;
  * @author Preston Crary
  */
 @Component(
-	configurationPid = "com.liferay.change.tracking.configuration.CTSettingsConfiguration",
 	property = "model.class.name=com.liferay.change.tracking.model.CTCollection",
 	service = AopService.class
 )
@@ -531,7 +531,11 @@ public class CTCollectionLocalServiceImpl
 		Set<Serializable> ctEntryPrimaryKeys = new HashSet<>();
 		int entityCacheThreshold = _getEntityCacheThreshold();
 
-		try (SafeCloseable safeCloseable =
+		try (SafeCloseable safeCloseable1 =
+				CTCollectionDeletionThreadLocal.
+					setCTCollectionIdWithSafeCloseable(
+						ctCollection.getCtCollectionId());
+			SafeCloseable safeCloseable2 =
 				SkipReplicationThreadLocal.setEnabledWithSafeCloseable(
 					_isAboveThreshold(
 						ctEntries.size(), entityCacheThreshold))) {
@@ -977,30 +981,6 @@ public class CTCollectionLocalServiceImpl
 	}
 
 	@Override
-	public boolean isCTEntryEnclosed(
-		long ctCollectionId, long modelClassNameId, long modelClassPK) {
-
-		CTClosure ctClosure = _ctClosureFactory.create(ctCollectionId);
-
-		Map<Long, Set<Long>> enclosureMap = CTEnclosureUtil.getEnclosureMap(
-			ctClosure, modelClassNameId, modelClassPK);
-
-		for (Map.Entry<Long, Long> entry :
-				CTEnclosureUtil.getEnclosureParentEntries(
-					ctClosure, enclosureMap)) {
-
-			int count = _ctEntryPersistence.countByC_MCNI_MCPK(
-				ctCollectionId, entry.getKey(), entry.getValue());
-
-			if (count > 0) {
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	@Override
 	public void moveCTEntries(
 			long fromCTCollectionId, long toCTCollectionId,
 			List<CTEntry> ctEntries)
@@ -1262,10 +1242,7 @@ public class CTCollectionLocalServiceImpl
 	protected void activate(BundleContext bundleContext) {
 		_constraintResolverServiceTrackerMap =
 			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext,
-				(Class<ConstraintResolver<?>>)
-					(Class<?>)ConstraintResolver.class,
-				null,
+				bundleContext, ConstraintResolver.class, null,
 				(serviceReference, emitter) -> {
 					ConstraintResolver<?> constraintResolver =
 						bundleContext.getService(serviceReference);
@@ -1278,9 +1255,7 @@ public class CTCollectionLocalServiceImpl
 
 		_ctDisplayRendererServiceTrackerMap =
 			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext,
-				(Class<CTDisplayRenderer<?>>)(Class<?>)CTDisplayRenderer.class,
-				null,
+				bundleContext, CTDisplayRenderer.class, null,
 				(serviceReference, emitter) -> {
 					CTDisplayRenderer<?> ctDisplayRenderer =
 						bundleContext.getService(serviceReference);

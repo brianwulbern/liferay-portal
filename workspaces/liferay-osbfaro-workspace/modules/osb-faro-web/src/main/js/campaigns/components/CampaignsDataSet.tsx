@@ -8,11 +8,10 @@ import {
 	FrontendDataSet,
 	pagination,
 } from 'shared/components/FrontendDataSet';
-import {omit, pickBy} from 'lodash';
-import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {Routes, setUriQueryValues} from 'shared/util/router';
+import {setUriQueryValues} from 'shared/util/url';
 import {useAccountFilter} from 'shared/hooks/useAccountFilter';
-import {useQueryRangeSelectors} from 'shared/hooks/useQueryRangeSelectors';
+import {useRangeQueryValues} from 'shared/hooks/useRangeQueryValues';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface ICampaignsDataSetProps {
 	channelId: string;
@@ -56,28 +55,16 @@ const CampaignsDataSet: React.FC<ICampaignsDataSetProps> = ({
 	channelId,
 	groupId,
 }) => {
+	const {campaignURL} = usePageConfig();
+
 	const {accountId, accountName, accountQueryValues} = useAccountFilter();
-	const rangeSelectors = useQueryRangeSelectors();
-
-	const rangeQueryValues = pickBy(rangeSelectors);
-
-	// The link carries the range, `CUSTOM` included, and the account.
-
-	const linkQueryValues = {...rangeQueryValues, ...accountQueryValues};
-
-	// `CUSTOM` is a client side sentinel the API answers with a 500, so a
-	// custom range travels as its bounds alone.
-
-	const apiRangeQueryValues =
-		rangeQueryValues.rangeKey === RangeKeyTimeRanges.CustomRange
-			? omit(rangeQueryValues, 'rangeKey')
-			: rangeQueryValues;
+	const {apiRangeParams, routeRangeParams} = useRangeQueryValues();
 
 	return (
 		<Card minHeight={300}>
 			<FrontendDataSet
 				apiURL={setUriQueryValues(
-					{channelId, ...apiRangeQueryValues},
+					{channelId, ...apiRangeParams},
 					`/o/faro/contacts/${groupId}/campaigns`
 				)}
 				customDataRenderers={{
@@ -89,26 +76,35 @@ const CampaignsDataSet: React.FC<ICampaignsDataSetProps> = ({
 						value: string;
 					}) =>
 						columns.nameAndLinkRenderer({
-							channelId,
-							groupId,
 							itemData,
-							queryValues: linkQueryValues,
-							route: Routes.CAMPAIGNS_DETAIL,
+							queryValues: {
+								...routeRangeParams,
+								...accountQueryValues,
+							},
+							url: campaignURL,
 							value,
 						}),
 					countRenderer: columns.countRenderer,
 				}}
+				defaultSort={{key: 'accountsTouched'}}
 				emptyState={{
 					description: Liferay.Language.get(
 						'no-campaigns-were-synced-from-the-connected-data-sources'
 					),
 					image: EMPTY_STATE_IMAGE,
 					imageReducedMotion: EMPTY_STATE_REDUCED_MOTION_IMAGE,
-					title: Liferay.Language.get('no-campaigns-found'),
+					title: Liferay.Language.get('no-campaigns-were-found'),
 				}}
 				filters={[
 					{
-						apiURL: `/o/faro/contacts/${groupId}/account/account-names?channelId=${channelId}`,
+						apiURL: setUriQueryValues(
+							{
+								campaignTouched: true,
+								channelId,
+								...apiRangeParams,
+							},
+							`/o/faro/contacts/${groupId}/account/account-names`
+						),
 						entityFieldType: 'string',
 						id: 'accountId',
 						itemKey: 'id',
@@ -123,20 +119,12 @@ const CampaignsDataSet: React.FC<ICampaignsDataSetProps> = ({
 				]}
 				id="campaigns-list-dataset"
 
-				// `filters` is read only on mount: remount to seed it again.
+				// `filters` is read only on mount: remount to seed it again,
+				// and to list the accounts of the new range.
 
-				key={accountId}
+				key={`${accountId}-${JSON.stringify(apiRangeParams)}`}
 				pagination={pagination}
 				showPagination
-				sorts={[
-					{
-						active: true,
-						default: true,
-						direction: 'desc',
-						key: 'accountsTouched',
-						label: Liferay.Language.get('accounts-touched'),
-					},
-				]}
 				views={views}
 			/>
 		</Card>

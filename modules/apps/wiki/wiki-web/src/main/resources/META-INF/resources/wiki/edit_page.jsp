@@ -20,7 +20,7 @@ String title = BeanParamUtil.getString(wikiPage, request, "title", WikiPage::get
 
 boolean editTitle = ParamUtil.getBoolean(request, "editTitle");
 
-String selectedFormat = BeanParamUtil.getString(wikiPage, request, "format", WikiPage::getFormat, siteWikiGroupServiceConfiguration.defaultFormat());
+String selectedFormat = BeanParamUtil.getString(wikiPage, request, "format", WikiPage::getFormat, wikiGroupServiceConfiguration.defaultFormat());
 
 Collection<String> formats = wikiEngineRenderer.getFormats();
 
@@ -53,9 +53,7 @@ else if ((wikiPage == null) && editTitle) {
 
 if (Validator.isNotNull(title)) {
 	try {
-		WikiPageTitleValidator wikiPageTitleValidator = (WikiPageTitleValidator)request.getAttribute(WikiWebKeys.WIKI_PAGE_TITLE_VALIDATOR);
-
-		wikiPageTitleValidator.validate(title);
+		WikiPageTitleValidatorUtil.validate(title);
 
 		editable = true;
 	}

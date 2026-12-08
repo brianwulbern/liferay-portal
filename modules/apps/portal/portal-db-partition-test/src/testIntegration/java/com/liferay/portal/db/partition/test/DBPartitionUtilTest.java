@@ -280,7 +280,6 @@ public class DBPartitionUtilTest extends BaseDBPartitionTestCase {
 			}
 
 			Assert.assertEquals(List.of(true), results);
-			Assert.assertEquals(throwables.toString(), 1, throwables.size());
 
 			Throwable throwable = throwables.get(0);
 
@@ -289,6 +288,8 @@ public class DBPartitionUtilTest extends BaseDBPartitionTestCase {
 			throwable = throwable.getCause();
 
 			Assert.assertTrue(throwable instanceof IllegalArgumentException);
+
+			Assert.assertEquals(throwables.toString(), 1, throwables.size());
 
 			String partitionName = getPartitionName(companyId);
 
@@ -433,6 +434,54 @@ public class DBPartitionUtilTest extends BaseDBPartitionTestCase {
 			Assert.assertEquals(tablesCount, _getTablesCount(partitionName));
 		}
 		finally {
+			removeDBPartitions();
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-110027")
+	public void testCopyDBPartitionWhenSourceIsInUse() throws Exception {
+		dropSchemas();
+		addDBPartitions();
+
+		long companyId = RandomTestUtil.randomLong();
+		String counterName = RandomTestUtil.randomString();
+
+		try (AutoCloseable autoCloseable =
+				ReflectionTestUtil.setFieldValueWithAutoCloseable(
+					DBPartitionUtil.class, "_dbPartitionDB",
+					ProxyUtil.newProxyInstance(
+						DBPartitionDB.class.getClassLoader(),
+						new Class<?>[] {DBPartitionDB.class},
+						(proxy, method, args) -> {
+							if (Objects.equals(
+									method.getName(), "getCreateTableSQL") &&
+								StringUtil.equalsIgnoreCase(
+									(String)args[3], "User_")) {
+
+								db.runSQL(
+									StringBundler.concat(
+										"insert into ",
+										getPartitionName(COMPANY_IDS[0]),
+										".Counter (name, currentId) values ('",
+										counterName, "', ",
+										RandomTestUtil.randomLong(), ")"));
+							}
+
+							return method.invoke(dbPartitionDB, args);
+						}))) {
+
+			Assert.assertTrue(
+				DBPartitionUtil.copyDBPartition(COMPANY_IDS[0], companyId));
+
+			Assert.assertTrue(
+				_hasValue(
+					getPartitionName(companyId), "Counter", "name",
+					counterName));
+		}
+		finally {
+			removeDBPartitions(new long[] {companyId});
+
 			removeDBPartitions();
 		}
 	}
@@ -873,11 +922,11 @@ public class DBPartitionUtilTest extends BaseDBPartitionTestCase {
 				InfrastructureUtil.setDataSource(dataSource);
 			}
 
-			Assert.assertEquals(connections.toString(), 1, connections.size());
-
 			Connection connection = connections.get(0);
 
 			Assert.assertTrue(connection.isClosed());
+
+			Assert.assertEquals(connections.toString(), 1, connections.size());
 		}
 		finally {
 			for (Connection connection : connections) {
@@ -1136,12 +1185,12 @@ public class DBPartitionUtilTest extends BaseDBPartitionTestCase {
 			});
 
 		Assert.assertEquals(
-			companyIds.toString(), _getDefaultSchemaCount("Company"),
-			companyIds.size());
-
-		Assert.assertEquals(
 			companyIds.toString(),
 			(Long)PortalInstancePool.getDefaultCompanyId(), companyIds.get(0));
+
+		Assert.assertEquals(
+			companyIds.toString(), _getDefaultSchemaCount("Company"),
+			companyIds.size());
 	}
 
 	private static final String _JOB_GROUP_NAME = "liferay/test";

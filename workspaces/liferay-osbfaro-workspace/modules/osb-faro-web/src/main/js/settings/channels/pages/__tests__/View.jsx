@@ -10,18 +10,11 @@ import {
 	screen
 } from '@testing-library/react';
 import {Provider} from 'react-redux';
-import {MemoryRouter} from 'react-router';
 import {User} from 'shared/util/records';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-
-jest.unmock('react-dom');
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		groupId: '23'
-	})
-}));
+import {WorkspacePage} from 'test/mock-page-context';
+import {mockCurrentUser} from 'test/mock-page-context';
+import {UserRoleNames} from 'shared/util/constants';
 
 const defaultProps = {
 	currentUser: new User(data.mockUser()),
@@ -33,9 +26,9 @@ const DefaultComponent = props => {
 
 	return (
 		<Provider store={mockStore()}>
-			<MemoryRouter>
+			<WorkspacePage>
 				<View {...defaultProps} {...props} />
-			</MemoryRouter>
+			</WorkspacePage>
 		</Provider>
 	);
 };
@@ -64,39 +57,29 @@ describe('View Channel', () => {
 
 		await waitForLoadingToBeRemoved(container);
 
-		expect(screen.getByLabelText('Select Users').checked).toBeTrue();
+		expect(screen.getByLabelText(/^select users$/i).checked).toBeTrue();
 		expect(container.querySelector('.table-root')).toBeTruthy();
 	});
 
 	it('should not edit or delete property when the user is not an admin', () => {
-		API.user.fetchCurrentUser.mockReturnValueOnce(
-			Promise.resolve(data.mockMemberUser())
-		);
+		mockCurrentUser({roleName: UserRoleNames.Member});
 
 		const {queryByLabelText, queryByText} = render(<DefaultComponent />);
 
-		expect(queryByText('Delete')).toBeNull();
-		expect(queryByLabelText('Edit')).toBeNull();
+		expect(queryByText(/^delete$/i)).toBeNull();
+		expect(queryByLabelText(/^edit$/i)).toBeNull();
 	});
 
 	it('should check if DELETE and CLEAR DATA buttons are displayed', async () => {
-		API.user.fetchCurrentUser.mockReturnValueOnce(
-			Promise.resolve(data.mockUser())
-		);
-
 		const {container, queryByText} = render(<DefaultComponent />);
 
 		await waitForLoadingToBeRemoved(container);
 
-		expect(queryByText('Delete')).toBeInTheDocument();
-		expect(queryByText('Clear Data')).toBeInTheDocument();
+		expect(queryByText(/^delete$/i)).toBeInTheDocument();
+		expect(queryByText(/^clear data$/i)).toBeInTheDocument();
 	});
 
 	it('should check error modal message and hyperlink on deleting property that has SITES synced', async () => {
-		API.user.fetchCurrentUser.mockReturnValueOnce(
-			Promise.resolve(data.mockUser())
-		);
-
 		API.channels.fetch.mockReturnValueOnce(
 			Promise.resolve(
 				data.mockChannel(1, 1, {
@@ -120,7 +103,7 @@ describe('View Channel', () => {
 		expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
 		expect(
-			await screen.findByText('Unable to Delete Property')
+			await screen.findByText(/^unable to delete property$/i)
 		).toBeInTheDocument();
 
 		const modalText = screen.getByText((content, node) => {
@@ -138,11 +121,11 @@ describe('View Channel', () => {
 		expect(modalText).toBeTruthy();
 
 		expect(
-			screen.getByText('Access our documentation to learn more.')
+			screen.getByText(/^access our documentation to learn more\.$/i)
 		).toBeInTheDocument();
 
 		expect(
-			screen.getByText('Access our documentation to learn more.')
+			screen.getByText(/^access our documentation to learn more\.$/i)
 		).toHaveAttribute(
 			'href',
 			'https://learn.liferay.com/w/dxp/personalization/analytics-cloud/workspace-settings/managing-properties#adding-and-removing-users-to-a-property'
@@ -150,10 +133,6 @@ describe('View Channel', () => {
 	});
 
 	it('should check error modal message and hyperlink on deleting property that has SITES NOT synced', async () => {
-		API.user.fetchCurrentUser.mockReturnValueOnce(
-			Promise.resolve(data.mockUser())
-		);
-
 		API.channels.fetch.mockReturnValueOnce(
 			Promise.resolve(
 				data.mockChannel(1, 1, {
@@ -192,10 +171,10 @@ describe('View Channel', () => {
 
 		await waitForLoadingToBeRemoved(container);
 
-		expect(screen.queryByText('Permissions Change')).toBeNull();
+		expect(screen.queryByText(/^permissions change$/i)).toBeNull();
 
-		fireEvent.click(screen.getByLabelText('Select Users'));
+		fireEvent.click(screen.getByLabelText(/^select users$/i));
 
-		expect(await screen.findByText('Permissions Change')).toBeTruthy();
+		expect(await screen.findByText(/^permissions change$/i)).toBeTruthy();
 	});
 });

@@ -6,6 +6,12 @@
 package com.liferay.headless.admin.site.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.asset.kernel.model.AssetCategory;
+import com.liferay.asset.kernel.model.AssetCategoryConstants;
+import com.liferay.asset.kernel.model.AssetVocabulary;
+import com.liferay.asset.kernel.service.AssetCategoryLocalService;
+import com.liferay.asset.kernel.service.AssetTagLocalService;
+import com.liferay.asset.test.util.AssetTestUtil;
 import com.liferay.depot.constants.DepotConstants;
 import com.liferay.depot.constants.DepotRolesConstants;
 import com.liferay.depot.model.DepotEntry;
@@ -33,6 +39,7 @@ import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.exception.RequiredGroupException;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.Group;
@@ -40,6 +47,7 @@ import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.LayoutSet;
 import com.liferay.portal.kernel.model.LayoutSetPrototype;
+import com.liferay.portal.kernel.model.Organization;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
@@ -50,12 +58,14 @@ import com.liferay.portal.kernel.service.LayoutLocalServiceUtil;
 import com.liferay.portal.kernel.service.LayoutSetPrototypeLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.constants.TestDataConstants;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.HTTPTestUtil;
+import com.liferay.portal.kernel.test.util.OrganizationTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -74,14 +84,12 @@ import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
 import com.liferay.portal.kernel.zip.ZipWriter;
-import com.liferay.portal.kernel.zip.ZipWriterFactory;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LanguageIds;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.site.initializer.SiteInitializer;
 import com.liferay.staging.StagingGroupHelper;
@@ -92,6 +100,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -124,7 +133,7 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	@Rule
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
-			LazyReferencingTestRule.INSTANCE, new LiferayIntegrationTestRule(),
+			LazyReferencingTestRule.INSTANCE,
 			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@After
@@ -208,6 +217,7 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 		_testGetSitesPageWithExcludedExternalReferenceCodes();
 		_testGetSitesPageWithExternalReferenceCodes();
 		_testGetSitesPageWithInactiveSites();
+		_testGetSitesPageWithOrganizationSites();
 		_testGetSitesPageWithoutAuthentication();
 		_testGetSitesPageWithoutSiteMembership();
 		_testGetSitesPageWithSearch();
@@ -216,7 +226,9 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 			_addUserWithRegularRole(RoleConstants.CMS_ADMINISTRATOR));
 	}
 
-	@FeatureFlags(featureFlags = @FeatureFlag("LPD-85946"))
+	@FeatureFlags(
+		featureFlags = {@FeatureFlag("LPD-82960"), @FeatureFlag("LPD-85946")}
+	)
 	@LazyReferencing
 	@Override
 	@Test
@@ -242,9 +254,11 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 		_testPostSiteSuccessSiteTemplate();
 		_testPostSiteWithCreatorWithoutAddSitePermissionOnImport();
 		_testPostSiteWithFriendlyURLMissingSlash();
+		_testPostSiteWithInheritContent();
 		_testPostSiteWithInheritLocales();
 		_testPostSiteWithLocalizedDescription();
 		_testPostSiteWithLocalizedName();
+		_testPostSiteWithMaintenanceMode();
 		_testPostSiteWithNondefaultLocales();
 		_testPostSiteWithParentSiteExternalReferenceCode();
 		_testPostSiteWithSelectedSitesOnExport();
@@ -255,7 +269,9 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 		_testPostSiteWithoutAuthentication();
 	}
 
-	@FeatureFlags(featureFlags = @FeatureFlag("LPD-85946"))
+	@FeatureFlags(
+		featureFlags = {@FeatureFlag("LPD-82960"), @FeatureFlag("LPD-85946")}
+	)
 	@LazyReferencing
 	@Override
 	@Test
@@ -264,8 +280,13 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 		_testPutSiteBatch();
 		_testPutSiteBatchWithParentSiteExternalReferenceCode();
+		_testPutSitePreservesAssetCategoriesAndAssetTags();
+		_testPutSiteSystemSite();
 		_testPutSiteWithCreatorWithoutUpdatePermissionOnImport();
 		_testPutSiteWithExcludedTypeSettings();
+		_testPutSiteWithInheritContent();
+		_testPutSiteWithMaintenanceMode();
+		_testPutSiteWithMaintenanceModeAndSystemSite();
 		_testPutSiteWithParentSiteExternalReferenceCode();
 		_testPutSiteWithoutUpdatePermission();
 	}
@@ -802,13 +823,13 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 		List<Site> sites = (List<Site>)sitesPage.getItems();
 
-		Assert.assertEquals(sites.toString(), 1, sites.size());
-
 		Site site = sites.get(0);
 
 		Assert.assertEquals(
 			postIncludedSite.getExternalReferenceCode(),
 			site.getExternalReferenceCode());
+
+		Assert.assertEquals(sites.toString(), 1, sites.size());
 	}
 
 	private void _testGetSitesPageWithInactiveSites() throws Exception {
@@ -835,6 +856,48 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 		}
 	}
 
+	private void _testGetSitesPageWithOrganizationSites() throws Exception {
+		Organization parentOrganization = OrganizationTestUtil.addOrganization(
+			true);
+
+		Organization childOrganization = OrganizationTestUtil.addOrganization(
+			parentOrganization.getOrganizationId(),
+			RandomTestUtil.randomString(), true);
+
+		_organizations.add(childOrganization);
+
+		_organizations.add(parentOrganization);
+
+		Group childGroup = childOrganization.getGroup();
+		Group parentGroup = parentOrganization.getGroup();
+
+		Page<Site> sitesPage = siteResource.getSitesPage(
+			null, null,
+			new String[] {
+				childGroup.getExternalReferenceCode(),
+				parentGroup.getExternalReferenceCode()
+			},
+			null, Pagination.of(1, 100));
+
+		Map<String, Site> sites = new HashMap<>();
+
+		for (Site site : sitesPage.getItems()) {
+			sites.put(site.getExternalReferenceCode(), site);
+		}
+
+		Site childSite = sites.get(childGroup.getExternalReferenceCode());
+
+		Assert.assertEquals(
+			parentGroup.getExternalReferenceCode(),
+			childSite.getParentSiteExternalReferenceCode());
+
+		Site parentSite = sites.get(parentGroup.getExternalReferenceCode());
+
+		Assert.assertEquals(parentOrganization.getName(), parentSite.getName());
+
+		Assert.assertEquals(sites.toString(), 2, sites.size());
+	}
+
 	private void _testGetSitesPageWithSearch() throws Exception {
 		String name = RandomTestUtil.randomString();
 
@@ -849,9 +912,9 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 		List<Site> items = (List<Site>)sitesPage.getItems();
 
-		Assert.assertEquals(items.toString(), 1, items.size());
-
 		assertEquals(postSite, items.get(0));
+
+		Assert.assertEquals(items.toString(), 1, items.size());
 	}
 
 	private void _testGetSitesPageWithUser(Site site, User user)
@@ -866,9 +929,11 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	}
 
 	private void _testGetSitesPageWithoutAuthentication() throws Exception {
-		SiteResource.Builder builder = SiteResource.builder();
-
-		SiteResource siteResource = builder.build();
+		SiteResource siteResource = SiteResource.builder(
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).build();
 
 		try {
 			siteResource.getSitesPage(
@@ -1363,6 +1428,63 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 			StringPool.SLASH + friendlyUrlPath, site.getFriendlyUrlPath());
 	}
 
+	private void _testPostSiteWithInheritContent() throws Exception {
+		Site postParentSite = _testPostSite_addSite(randomSite());
+
+		Site randomSite = randomSite();
+
+		randomSite.setInheritContent(true);
+		randomSite.setParentSiteExternalReferenceCode(
+			postParentSite.getExternalReferenceCode());
+
+		Site postSite = _testPostSite_addSite(randomSite);
+
+		Assert.assertTrue(postSite.getInheritContent());
+
+		Site getSite = siteResource.getSite(
+			postSite.getExternalReferenceCode());
+
+		Assert.assertTrue(getSite.getInheritContent());
+
+		randomSite = randomSite();
+
+		randomSite.setInheritContent(true);
+
+		try {
+			_testPostSite_addSite(randomSite);
+
+			Assert.fail();
+		}
+		catch (Problem.ProblemException problemException) {
+			Problem problem = problemException.getProblem();
+
+			Assert.assertEquals("BAD_REQUEST", problem.getStatus());
+			Assert.assertEquals(
+				"This site cannot inherit content from its parent site",
+				problem.getTitle());
+		}
+
+		randomSite = randomSite();
+
+		randomSite.setInheritContent(true);
+		randomSite.setParentSiteExternalReferenceCode(
+			postSite.getExternalReferenceCode());
+
+		try {
+			_testPostSite_addSite(randomSite);
+
+			Assert.fail();
+		}
+		catch (Problem.ProblemException problemException) {
+			Problem problem = problemException.getProblem();
+
+			Assert.assertEquals("BAD_REQUEST", problem.getStatus());
+			Assert.assertEquals(
+				"This site cannot inherit content from its parent site",
+				problem.getTitle());
+		}
+	}
+
 	private void _testPostSiteWithInheritLocales() throws Exception {
 		Site randomSite = randomSite();
 
@@ -1434,6 +1556,33 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 		Assert.assertEquals(name1, nameMap.get("en-US"));
 		Assert.assertEquals(name2, nameMap.get("pt-BR"));
+	}
+
+	private void _testPostSiteWithMaintenanceMode() throws Exception {
+		Site randomSite = randomSite();
+
+		randomSite.setActive(true);
+
+		Site postSite = _testPostSite_addSite(randomSite);
+
+		Assert.assertTrue(postSite.getActive());
+		Assert.assertNull(postSite.getMaintenanceMode());
+
+		randomSite = randomSite();
+
+		randomSite.setActive(true);
+		randomSite.setMaintenanceMode(true);
+
+		postSite = _testPostSite_addSite(randomSite);
+
+		Assert.assertFalse(postSite.getActive());
+		Assert.assertTrue(postSite.getMaintenanceMode());
+
+		Site getSite = siteResource.getSite(
+			postSite.getExternalReferenceCode());
+
+		Assert.assertFalse(getSite.getActive());
+		Assert.assertTrue(getSite.getMaintenanceMode());
 	}
 
 	private void _testPostSiteWithNondefaultLocales() throws Exception {
@@ -1665,9 +1814,11 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	}
 
 	private void _testPostSiteWithoutAuthentication() throws Exception {
-		SiteResource.Builder builder = SiteResource.builder();
-
-		SiteResource siteResource = builder.build();
+		SiteResource siteResource = SiteResource.builder(
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).build();
 
 		try {
 			siteResource.postSite(randomSite());
@@ -1711,9 +1862,11 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	}
 
 	private void _testPutSiteActivateWithoutAuthentication() throws Exception {
-		SiteResource.Builder builder = SiteResource.builder();
-
-		SiteResource siteResource = builder.build();
+		SiteResource siteResource = SiteResource.builder(
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).build();
 
 		Site postSite = _testPostSite_addSite(randomSite());
 
@@ -1918,9 +2071,11 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	private void _testPutSiteDeactivateWithoutAuthentication()
 		throws Exception {
 
-		SiteResource.Builder builder = SiteResource.builder();
-
-		SiteResource siteResource = builder.build();
+		SiteResource siteResource = SiteResource.builder(
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).build();
 
 		Site postSite = _testPostSite_addSite(randomSite());
 
@@ -1934,6 +2089,45 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 			Assert.assertEquals("403", problem.getStatus());
 		}
+	}
+
+	private void _testPutSitePreservesAssetCategoriesAndAssetTags()
+		throws Exception {
+
+		Site postSite = testPutSite_addSite();
+
+		Group group = _groupLocalService.getGroupByExternalReferenceCode(
+			postSite.getExternalReferenceCode(),
+			TestPropsValues.getCompanyId());
+
+		AssetVocabulary assetVocabulary = AssetTestUtil.addVocabulary(
+			group.getGroupId(), PortalUtil.getClassNameId(Group.class),
+			AssetCategoryConstants.ALL_CLASS_TYPE_PK, true);
+
+		AssetCategory assetCategory = AssetTestUtil.addCategory(
+			group.getGroupId(), assetVocabulary.getVocabularyId());
+
+		String[] assetTagNames = {RandomTestUtil.randomString()};
+
+		_groupLocalService.updateAsset(
+			TestPropsValues.getUserId(), group,
+			new long[] {assetCategory.getCategoryId()}, assetTagNames);
+
+		Site randomSite = randomSite();
+
+		randomSite.setExternalReferenceCode(
+			postSite.getExternalReferenceCode());
+
+		siteResource.putSite(randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertArrayEquals(
+			new long[] {assetCategory.getCategoryId()},
+			_assetCategoryLocalService.getCategoryIds(
+				Group.class.getName(), group.getGroupId()));
+		Assert.assertArrayEquals(
+			assetTagNames,
+			_assetTagLocalService.getTagNames(
+				Group.class.getName(), group.getGroupId()));
 	}
 
 	private void _testPutSiteSiteInitializerPreservesFriendlyUrlPath()
@@ -2024,7 +2218,7 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 		_userLocalService.addRoleUser(role.getRoleId(), user.getUserId());
 
-		ZipWriter zipWriter = _zipWriterFactory.getZipWriter();
+		ZipWriter zipWriter = new ZipWriter();
 
 		zipWriter.addEntry(
 			"site-initializer/user-roles.json",
@@ -2065,6 +2259,46 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 			_userLocalService.hasRoleUser(
 				TestPropsValues.getCompanyId(), RoleConstants.ADMINISTRATOR,
 				user.getUserId(), true));
+	}
+
+	private void _testPutSiteSystemSite() throws Exception {
+		Group guestGroup = _groupLocalService.getGroup(
+			TestPropsValues.getCompanyId(), GroupConstants.GUEST);
+
+		com.liferay.headless.admin.site.dto.v1_0.Site site =
+			new com.liferay.headless.admin.site.dto.v1_0.Site();
+
+		site.setActive(false);
+		site.setExternalReferenceCode(guestGroup.getExternalReferenceCode());
+		site.setName(guestGroup.getName(LocaleUtil.getDefault()));
+
+		com.liferay.headless.admin.site.resource.v1_0.SiteResource.Builder
+			builder = _siteResourceFactory.create();
+
+		com.liferay.headless.admin.site.resource.v1_0.SiteResource
+			siteResource = builder.user(
+				TestPropsValues.getUser()
+			).build();
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext();
+
+		ServiceContextThreadLocal.pushServiceContext(serviceContext);
+
+		try {
+			siteResource.putSite(guestGroup.getExternalReferenceCode(), site);
+
+			Assert.fail();
+		}
+		catch (RequiredGroupException.MustNotDeactivateSystemGroup
+					requiredGroupException) {
+
+			Assert.assertSame(
+				serviceContext, ServiceContextThreadLocal.getServiceContext());
+		}
+		finally {
+			ServiceContextThreadLocal.popServiceContext();
+		}
 	}
 
 	private void _testPutSiteWithCreatorWithoutUpdatePermissionOnImport()
@@ -2149,6 +2383,114 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 			putSiteUnicodeProperties.get("MAP_PROVIDER_KEY"));
 	}
 
+	private void _testPutSiteWithInheritContent() throws Exception {
+		Site postParentSite = _testPostSite_addSite(randomSite());
+
+		Site randomSite = randomSite();
+
+		randomSite.setParentSiteExternalReferenceCode(
+			postParentSite.getExternalReferenceCode());
+
+		Site postSite = _testPostSite_addSite(randomSite);
+
+		Assert.assertFalse(postSite.getInheritContent());
+
+		randomSite = randomSite();
+
+		randomSite.setExternalReferenceCode(
+			postSite.getExternalReferenceCode());
+		randomSite.setInheritContent(true);
+		randomSite.setParentSiteExternalReferenceCode(
+			postParentSite.getExternalReferenceCode());
+
+		Site putSite = siteResource.putSite(
+			randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertTrue(putSite.getInheritContent());
+
+		randomSite.setInheritContent((Boolean)null);
+
+		putSite = siteResource.putSite(
+			randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertFalse(putSite.getInheritContent());
+	}
+
+	private void _testPutSiteWithMaintenanceMode() throws Exception {
+		Site randomSite = randomSite();
+
+		randomSite.setActive(true);
+
+		Site postSite = _testPostSite_addSite(randomSite);
+
+		randomSite.setExternalReferenceCode(
+			postSite.getExternalReferenceCode());
+
+		randomSite.setMaintenanceMode(true);
+
+		Site putSite = siteResource.putSite(
+			randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertFalse(putSite.getActive());
+		Assert.assertTrue(putSite.getMaintenanceMode());
+
+		putSite = siteResource.putSite(
+			randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertTrue(putSite.getActive());
+		Assert.assertNull(putSite.getMaintenanceMode());
+
+		randomSite.setActive(false);
+
+		putSite = siteResource.putSite(
+			randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertFalse(putSite.getActive());
+		Assert.assertTrue(putSite.getMaintenanceMode());
+
+		randomSite.setMaintenanceMode(false);
+
+		putSite = siteResource.putSite(
+			randomSite.getExternalReferenceCode(), randomSite);
+
+		Assert.assertFalse(putSite.getActive());
+		Assert.assertNull(putSite.getMaintenanceMode());
+	}
+
+	private void _testPutSiteWithMaintenanceModeAndSystemSite()
+		throws Exception {
+
+		Group guestGroup = _groupLocalService.getGroup(
+			TestPropsValues.getCompanyId(), GroupConstants.GUEST);
+
+		try {
+			siteResource.putSite(
+				guestGroup.getExternalReferenceCode(),
+				new Site() {
+					{
+						active = true;
+						externalReferenceCode =
+							guestGroup.getExternalReferenceCode();
+						maintenanceMode = true;
+						name = GroupConstants.GUEST;
+					}
+				});
+
+			Assert.fail();
+		}
+		catch (Problem.ProblemException problemException) {
+			Problem problem = problemException.getProblem();
+
+			Assert.assertEquals("METHOD_NOT_ALLOWED", problem.getStatus());
+			Assert.assertEquals(
+				String.format(
+					"Site %s cannot be deactivated because it is a system " +
+						"required site",
+					guestGroup.getExternalReferenceCode()),
+				problem.getTitle());
+		}
+	}
+
 	private void _testPutSiteWithParentSiteExternalReferenceCode()
 		throws Exception {
 
@@ -2203,7 +2545,7 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 		catch (Problem.ProblemException problemException) {
 			Problem problem = problemException.getProblem();
 
-			Assert.assertEquals("FORBIDDEN", problem.getStatus());
+			Assert.assertEquals("NOT_FOUND", problem.getStatus());
 		}
 	}
 
@@ -2222,6 +2564,12 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	private static final String _CLASS_NAME_EXCEPTION_MAPPER =
 		"com.liferay.portal.vulcan.internal.jaxrs.exception.mapper." +
 			"ExceptionMapper";
+
+	@Inject
+	private AssetCategoryLocalService _assetCategoryLocalService;
+
+	@Inject
+	private AssetTagLocalService _assetTagLocalService;
 
 	@DeleteAfterTestRun
 	private DepotEntry _depotEntry;
@@ -2248,8 +2596,15 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 	@Inject
 	private LayoutSetPrototypeLocalService _layoutSetPrototypeLocalService;
 
+	@DeleteAfterTestRun
+	private final List<Organization> _organizations = new ArrayList<>();
+
 	@Inject
 	private RoleLocalService _roleLocalService;
+
+	@Inject
+	private com.liferay.headless.admin.site.resource.v1_0.SiteResource.Factory
+		_siteResourceFactory;
 
 	private final List<Site> _sites = new ArrayList<>();
 
@@ -2261,9 +2616,6 @@ public class SiteResourceTest extends BaseSiteResourceTestCase {
 
 	@Inject
 	private UserLocalService _userLocalService;
-
-	@Inject
-	private ZipWriterFactory _zipWriterFactory;
 
 	private class TestSiteInitializer implements SiteInitializer {
 

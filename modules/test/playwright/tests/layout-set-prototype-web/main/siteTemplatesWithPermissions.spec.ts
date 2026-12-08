@@ -12,6 +12,7 @@ import {pageEditorPagesTest} from '../../../fixtures/pageEditorPagesTest';
 import {PageEditorPage} from '../../../pages/layout-content-page-editor-web/PageEditorPage';
 import {clickAndExpectToBeVisible} from '../../../utils/clickAndExpectToBeVisible';
 import getRandomString from '../../../utils/getRandomString';
+import {selectMaxItemsPerPage} from '../../../utils/pagination';
 import performLogin, {performLogout} from '../../../utils/performLogin';
 import createSiteTemplateWithMessageBoards from './utils/createSiteTemplateWithMessageBoards';
 
@@ -73,6 +74,15 @@ async function assertDefaultWidgetPermissions(
 
 	const permissionsFrame = page.frameLocator('iframe[title="Permissions"]');
 
+	await expect(
+		permissionsFrame.getByRole('button', {name: 'Save'})
+	).toBeVisible();
+
+	await selectMaxItemsPerPage(
+		permissionsFrame.getByLabel('Items per Page'),
+		permissionsFrame.locator('a[href*="_delta=60"]')
+	);
+
 	for (const {
 		addToPage,
 		configuration,
@@ -111,7 +121,7 @@ test(
 	async ({apiHelpers, page, pageEditorPage}) => {
 		test.slow();
 
-		// Create a Site from a Site Template with a Message Boards widget
+		// Create a Site Template with a Message Boards widget
 
 		const {layout, layoutSetPrototype} =
 			await createSiteTemplateWithMessageBoards({
@@ -119,6 +129,20 @@ test(
 				page,
 				pageEditorPage,
 			});
+
+		// The Message Boards widget has its default permissions in the template
+
+		await page.goto(
+			`/group/template-${layoutSetPrototype.layoutSetPrototypeId}${layout.friendlyURL}?p_l_mode=edit`
+		);
+
+		await assertDefaultWidgetPermissions(
+			page,
+			pageEditorPage,
+			await pageEditorPage.getFragmentId('Message Boards')
+		);
+
+		// Create a Site from the Site Template
 
 		const site = await apiHelpers.headlessAdminSite.postSite({
 			name: 'Site-' + getRandomString(),

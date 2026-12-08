@@ -4,12 +4,10 @@ import React from 'react';
 import {ChannelContext} from 'shared/context/channel';
 import {cleanup, render, screen} from '@testing-library/react';
 import {mockChannelContext} from 'test/mock-channel-context';
-import {MemoryRouter, useNavigate} from 'react-router-dom';
 import {Provider} from 'react-redux';
 import {useRequest} from 'shared/hooks/useRequest';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-
-jest.unmock('react-dom');
+import {WorkspacePage} from 'test/mock-page-context';
 
 type FakeFilter = {
 	id: string;
@@ -51,21 +49,7 @@ jest.mock('shared/util/breadcrumbs', () => ({
 	})),
 }));
 
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useNavigate: jest.fn(),
-	useParams: () => ({
-		channelId: '123',
-		groupId: '23',
-	}),
-}));
-
-const mockedUseNavigate = useNavigate as jest.Mock;
 const mockedUseRequest = useRequest as jest.Mock;
-
-const mockHistoryPush = jest.fn();
-
-const buildInitialEntries = (path = '/workspace/23/123/accounts') => [path];
 
 const store = mockStore();
 
@@ -139,17 +123,13 @@ const useRequestImpl =
 		return {data: accountMetricsMock};
 	};
 
-const renderList = ({queryString = ''}: {queryString?: string} = {}) =>
+const renderList = () =>
 	render(
 		<Provider store={store}>
 			<ChannelContext.Provider value={mockChannelContext() as any}>
-				<MemoryRouter
-					initialEntries={buildInitialEntries(
-						`/workspace/23/123/accounts${queryString}`
-					)}
-				>
+				<WorkspacePage channelId="123" groupId="23">
 					<List channelId="123" groupId="23" />
-				</MemoryRouter>
+				</WorkspacePage>
 			</ChannelContext.Provider>
 		</Provider>
 	);
@@ -160,7 +140,6 @@ describe('List', () => {
 		lastApiURL = undefined;
 		lastFilters = undefined;
 
-		mockedUseNavigate.mockReturnValue(mockHistoryPush);
 		mockedUseRequest.mockImplementation(useRequestImpl());
 	});
 
@@ -176,7 +155,9 @@ describe('List', () => {
 		it('should render the page title "Accounts"', () => {
 			renderList();
 
-			expect(screen.getByText('Accounts')).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', {name: /^accounts$/i})
+			).toBeInTheDocument();
 		});
 
 		it('should render the empty state when there are no data sources connected', () => {
@@ -201,7 +182,7 @@ describe('List', () => {
 			renderList();
 
 			expect(
-				await screen.findByRole('heading', {name: 'Accounts'})
+				await screen.findByRole('heading', {name: /^accounts$/i})
 			).toBeInTheDocument();
 			expect(screen.queryByTestId('fds-component')).toBeNull();
 		});

@@ -254,6 +254,96 @@ public class InstanceImportProcessRequest implements Serializable {
 	private Supplier<Boolean> _deletionsSupplier;
 
 	@io.swagger.v3.oas.annotations.media.Schema(
+		description = "The ID of the import preview whose uploaded file is imported. Defaults to the user's last uploaded file."
+	)
+	public Long getImportPreviewId() {
+		if (_importPreviewIdSupplier != null) {
+			importPreviewId = _importPreviewIdSupplier.get();
+
+			_importPreviewIdSupplier = null;
+		}
+
+		return importPreviewId;
+	}
+
+	public void setImportPreviewId(Long importPreviewId) {
+		this.importPreviewId = importPreviewId;
+
+		_importPreviewIdSupplier = null;
+	}
+
+	@JsonIgnore
+	public void setImportPreviewId(
+		UnsafeSupplier<Long, Exception> importPreviewIdUnsafeSupplier) {
+
+		_importPreviewIdSupplier = () -> {
+			try {
+				return importPreviewIdUnsafeSupplier.get();
+			}
+			catch (RuntimeException runtimeException) {
+				throw runtimeException;
+			}
+			catch (Exception exception) {
+				throw new RuntimeException(exception);
+			}
+		};
+	}
+
+	@GraphQLField(
+		description = "The ID of the import preview whose uploaded file is imported. Defaults to the user's last uploaded file."
+	)
+	@JsonProperty(access = JsonProperty.Access.READ_WRITE)
+	protected Long importPreviewId;
+
+	@JsonIgnore
+	private Supplier<Long> _importPreviewIdSupplier;
+
+	@io.swagger.v3.oas.annotations.media.Schema(
+		description = "The ID of the chunked upload holding the file to import. Without it, the file named by importPreviewId is imported."
+	)
+	public String getImportUploadId() {
+		if (_importUploadIdSupplier != null) {
+			importUploadId = _importUploadIdSupplier.get();
+
+			_importUploadIdSupplier = null;
+		}
+
+		return importUploadId;
+	}
+
+	public void setImportUploadId(String importUploadId) {
+		this.importUploadId = importUploadId;
+
+		_importUploadIdSupplier = null;
+	}
+
+	@JsonIgnore
+	public void setImportUploadId(
+		UnsafeSupplier<String, Exception> importUploadIdUnsafeSupplier) {
+
+		_importUploadIdSupplier = () -> {
+			try {
+				return importUploadIdUnsafeSupplier.get();
+			}
+			catch (RuntimeException runtimeException) {
+				throw runtimeException;
+			}
+			catch (Exception exception) {
+				throw new RuntimeException(exception);
+			}
+		};
+	}
+
+	@GraphQLField(
+		description = "The ID of the chunked upload holding the file to import. Without it, the file named by importPreviewId is imported."
+	)
+	@JsonProperty(access = JsonProperty.Access.READ_WRITE)
+	protected String importUploadId;
+
+	@JsonIgnore
+	private Supplier<String> _importUploadIdSupplier;
+
+	@io.swagger.v3.oas.annotations.media.Schema(
 		description = "The import process's name. Defaults to the name of the uploaded file."
 	)
 	public String getName() {
@@ -621,6 +711,34 @@ public class InstanceImportProcessRequest implements Serializable {
 			sb.append(deletions);
 		}
 
+		Long importPreviewId = getImportPreviewId();
+
+		if (importPreviewId != null) {
+			if (sb.length() > 1) {
+				sb.append(", ");
+			}
+
+			sb.append("\"importPreviewId\": ");
+
+			sb.append(importPreviewId);
+		}
+
+		String importUploadId = getImportUploadId();
+
+		if (importUploadId != null) {
+			if (sb.length() > 1) {
+				sb.append(", ");
+			}
+
+			sb.append("\"importUploadId\": ");
+
+			sb.append("\"");
+
+			sb.append(_escape(importUploadId));
+
+			sb.append("\"");
+		}
+
 		String name = getName();
 
 		if (name != null) {
@@ -919,4 +1037,4 @@ public class InstanceImportProcessRequest implements Serializable {
 	private Map<String, Serializable> _extendedProperties;
 
 }
-// LIFERAY-REST-BUILDER-HASH:-1265341885
+// LIFERAY-REST-BUILDER-HASH:292700863

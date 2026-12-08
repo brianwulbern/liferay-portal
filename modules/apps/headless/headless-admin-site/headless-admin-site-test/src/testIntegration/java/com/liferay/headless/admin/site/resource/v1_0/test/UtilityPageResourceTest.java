@@ -6,6 +6,8 @@
 package com.liferay.headless.admin.site.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.document.library.kernel.model.DLFolderConstants;
+import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.headless.admin.site.client.dto.v1_0.ContentPageSpecification;
 import com.liferay.headless.admin.site.client.dto.v1_0.FriendlyUrlHistory;
 import com.liferay.headless.admin.site.client.dto.v1_0.PageSpecification;
@@ -45,11 +47,11 @@ import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.DateFormatFactoryUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
@@ -58,11 +60,11 @@ import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Time;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.search.test.util.IdempotentRetryAssert;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
@@ -99,10 +101,9 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@BeforeClass
 	public static void setUpClass() throws Exception {
@@ -221,6 +222,8 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 					testGroup.getExternalReferenceCode(),
 					postUtilityPage.getExternalReferenceCode()));
 		}
+
+		_testGetSiteUtilityPageStatus();
 	}
 
 	@Override
@@ -352,6 +355,7 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 		_testPostSiteUtilityPageWithPageSpecifications();
 		_testPostSiteUtilityPageWithServiceUnavailableType();
 		_testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeAndFileBase64();
+		_testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeDLFileEntryProblemException();
 		_testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeEmptyAndFileBase64();
 		_testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeNullAndFileBase64();
 		_testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeNullAndURL();
@@ -546,18 +550,19 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 			friendlyURLMap = layout.getFriendlyURLMap();
 		}
 
-		Assert.assertEquals(
-			jsonObject.toString(), friendlyURLMap.size(), jsonObject.length());
-
 		for (Map.Entry<Locale, String> entry : friendlyURLMap.entrySet()) {
 			String key = LocaleUtil.toBCP47LanguageId(entry.getKey());
 
 			JSONArray jsonArray = jsonObject.getJSONArray(key);
 
-			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
 			Assert.assertEquals(
 				jsonArray.toString(), entry.getValue(), jsonArray.getString(0));
+
+			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
 		}
+
+		Assert.assertEquals(
+			jsonObject.toString(), friendlyURLMap.size(), jsonObject.length());
 
 		PageSpecificationsTestUtil.assertPageSpecifications(
 			layout, utilityPage.getPageSpecifications());
@@ -598,6 +603,17 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 			expectedStatus, expectedTitle,
 			() -> utilityPageResource.postSiteUtilityPage(
 				testGroup.getExternalReferenceCode(), utilityPage));
+	}
+
+	private void _assertStatus(
+			UtilityPage.Status status, UtilityPage utilityPage)
+		throws Exception {
+
+		UtilityPage getUtilityPage = utilityPageResource.getSiteUtilityPage(
+			testGroup.getExternalReferenceCode(),
+			utilityPage.getExternalReferenceCode());
+
+		Assert.assertEquals(status, getUtilityPage.getStatus());
 	}
 
 	private void _assertThumbnailFileEntryId(
@@ -810,6 +826,41 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 		utilityPage.setThumbnailURLReference(thumbnailURLReference);
 
 		return utilityPage;
+	}
+
+	private void _testGetSiteUtilityPageStatus() throws Exception {
+		UtilityPage utilityPage = randomUtilityPage();
+
+		utilityPage.setMarkedAsDefault(false);
+
+		utilityPage = testPostSiteUtilityPage_addUtilityPage(utilityPage);
+
+		_assertStatus(UtilityPage.Status.DRAFT, utilityPage);
+
+		LayoutUtilityPageEntry layoutUtilityPageEntry =
+			_layoutUtilityPageEntryLocalService.
+				getLayoutUtilityPageEntryByExternalReferenceCode(
+					utilityPage.getExternalReferenceCode(),
+					testGroup.getGroupId());
+
+		Layout layout = _layoutLocalService.getLayout(
+			layoutUtilityPageEntry.getPlid());
+
+		ContentLayoutTestUtil.publishLayout(layout.fetchDraftLayout(), layout);
+
+		_assertStatus(UtilityPage.Status.APPROVED, utilityPage);
+
+		Layout draftLayout = layout.fetchDraftLayout();
+
+		draftLayout.setStatus(WorkflowConstants.STATUS_DRAFT);
+
+		_layoutLocalService.updateLayout(draftLayout);
+
+		_assertStatus(UtilityPage.Status.DRAFT, utilityPage);
+
+		ContentLayoutTestUtil.publishLayout(layout.fetchDraftLayout(), layout);
+
+		_assertStatus(UtilityPage.Status.APPROVED, utilityPage);
 	}
 
 	private void _testGetSiteUtilityPagesPageWithPageSpecificationsAsNestedFields()
@@ -1175,13 +1226,13 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 
 			FailedItem[] failedItems = completedImportTask.getFailedItems();
 
-			Assert.assertEquals(
-				Arrays.toString(failedItems), 1, failedItems.length);
-
 			FailedItem failedItem = failedItems[0];
 
 			Assert.assertEquals(
 				"A utility page type is required", failedItem.getMessage());
+
+			Assert.assertEquals(
+				Arrays.toString(failedItems), 1, failedItems.length);
 		}
 
 		Assert.assertNotNull(
@@ -1355,6 +1406,22 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 
 		_postSiteUtilityPageAndAssertThumbnailURLReference(
 			_thumbnail1Bytes, externalReferenceCode, thumbnailURLReference);
+	}
+
+	private void _testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeDLFileEntryProblemException()
+		throws Exception {
+
+		FileEntry fileEntry = _dlAppLocalService.addFileEntry(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			testGroup.getGroupId(), DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString() + ".png", ContentTypes.IMAGE_PNG,
+			_thumbnail1Bytes, null, null, null,
+			ServiceContextTestUtil.getServiceContext(testGroup.getGroupId()));
+
+		_testPostUtilityPageThumbnailURLReferenceProblemException(
+			"Unable to use file entry " + fileEntry.getFileEntryId() +
+				" as a preview",
+			fileEntry.getExternalReferenceCode(), null);
 	}
 
 	private void _testPostSiteUtilityPageWithThumbnailURLReferenceExternalReferenceCodeEmptyAndFileBase64()
@@ -1695,7 +1762,6 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 		FileEntry fileEntry2 = FileEntryTestUtil.addPreviewFileEntry(
 			testGroup, _portletFileRepository, getClass());
 
-		putUtilityPage.setFriendlyUrlHistory((FriendlyUrlHistory)null);
 		putUtilityPage.setThumbnailURLReference(
 			() -> ThumbnailURLReferenceUtil.getThumbnailURLReference(
 				fileEntry2, null));
@@ -1708,7 +1774,6 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 			_thumbnail1Bytes, fileEntry2.getExternalReferenceCode(),
 			putUtilityPage);
 
-		putUtilityPage.setFriendlyUrlHistory((FriendlyUrlHistory)null);
 		putUtilityPage.setThumbnailURLReference(() -> null);
 
 		putUtilityPage = utilityPageResource.putSiteUtilityPage(
@@ -1827,6 +1892,9 @@ public class UtilityPageResourceTest extends BaseUtilityPageResourceTestCase {
 	private static byte[] _thumbnail2Bytes;
 	private static String _thumbnail2URL;
 	private static ThumbnailHttpServer _thumbnailHttpServer;
+
+	@Inject
+	private DLAppLocalService _dlAppLocalService;
 
 	@Inject
 	private JSONFactory _jsonFactory;

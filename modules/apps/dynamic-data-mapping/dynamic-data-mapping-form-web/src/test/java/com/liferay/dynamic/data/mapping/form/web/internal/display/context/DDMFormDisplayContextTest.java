@@ -36,7 +36,6 @@ import com.liferay.dynamic.data.mapping.storage.DDMStorageAdapterRegistry;
 import com.liferay.dynamic.data.mapping.storage.constants.FieldConstants;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormValuesTestUtil;
-import com.liferay.dynamic.data.mapping.util.DDMFormValuesMerger;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -58,6 +57,7 @@ import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.service.permission.PortletPermissionUtil;
 import com.liferay.portal.kernel.servlet.SessionErrors;
 import com.liferay.portal.kernel.servlet.SessionMessages;
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.portlet.MockRenderRequest;
 import com.liferay.portal.kernel.test.portlet.MockRenderResponse;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -383,11 +383,8 @@ public class DDMFormDisplayContextTest {
 		DDMFormInstance ddmFormInstance = _mockDDMFormInstance(
 			Mockito.mock(DDMFormInstanceSettings.class));
 
-		Mockito.doReturn(
-			ddmFormInstance
-		).when(
-			ddmFormDisplayContext
-		).getFormInstance();
+		ReflectionTestUtil.setFieldValue(
+			ddmFormDisplayContext, "_ddmFormInstance", ddmFormInstance);
 
 		Mockito.doReturn(
 			themeDisplay
@@ -1034,8 +1031,7 @@ public class DDMFormDisplayContextTest {
 			Mockito.mock(DDMFormInstanceRecordVersionLocalService.class),
 			_ddmFormInstanceService, _mockDDMFormInstanceVersionLocalService(),
 			Mockito.mock(DDMFormRenderer.class),
-			Mockito.mock(DDMFormValuesFactory.class),
-			Mockito.mock(DDMFormValuesMerger.class), _ddmFormWebConfiguration,
+			Mockito.mock(DDMFormValuesFactory.class), _ddmFormWebConfiguration,
 			Mockito.mock(DDMStorageAdapterRegistry.class),
 			_ddmStructureLocalService, _groupLocalService,
 			new JSONFactoryImpl(), null, null, null, null, null, _portal,

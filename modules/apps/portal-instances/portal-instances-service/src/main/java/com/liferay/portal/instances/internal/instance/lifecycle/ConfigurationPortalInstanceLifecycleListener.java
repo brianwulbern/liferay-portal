@@ -20,6 +20,8 @@ import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.util.PortalInstances;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
@@ -60,7 +62,7 @@ public class ConfigurationPortalInstanceLifecycleListener
 	@Override
 	public void portalInstanceRegistered(Company company) throws Exception {
 		if (!PropsValues.DATABASE_PARTITION_ENABLED ||
-			(!PortalInstances.isCompanyInCopyProcess() &&
+			(!PortalInstances.isCompanyInCopyProcess(company.getCompanyId()) &&
 			 !PortalInstances.isCompanyInImportProcess())) {
 
 			return;
@@ -93,7 +95,7 @@ public class ConfigurationPortalInstanceLifecycleListener
 
 			Dictionary<String, Object> dictionary = ConfigurationHandler.read(
 				new UnsyncByteArrayInputStream(
-					dictionaryString.getBytes(StringPool.UTF8)));
+					dictionaryString.getBytes(StandardCharsets.UTF_8)));
 
 			if (dictionary.get("service.factoryPid") == null) {
 				continue;

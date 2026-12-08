@@ -14,10 +14,8 @@ import {DataSource} from 'shared/util/records';
 import {DeleteDataSource} from '../DeleteDataSource';
 import {EntityTypes} from 'shared/util/constants';
 import {fromJS} from 'immutable';
-import {MemoryRouter} from 'react-router-dom';
 import {Provider} from 'react-redux';
-
-jest.unmock('react-dom');
+import {mockPageConfig, WorkspacePage} from 'test/mock-page-context';
 
 let mockEntitiesModalProps;
 
@@ -71,8 +69,9 @@ describe('DeleteDataSource', () => {
 
 	const DefaultComponent = props => (
 		<Provider store={store}>
-			<MemoryRouter>
+			<WorkspacePage>
 				<DeleteDataSource
+					pageConfig={mockPageConfig()}
 					actionRequestFn={jest.fn()}
 					dataSource={dataSource}
 					deleteMessage='Test delete message'
@@ -84,7 +83,7 @@ describe('DeleteDataSource', () => {
 					pageActionText={Liferay.Language.get('delete-data-source')}
 					{...props}
 				/>
-			</MemoryRouter>
+			</WorkspacePage>
 		</Provider>
 	);
 
@@ -98,7 +97,7 @@ describe('DeleteDataSource', () => {
 		render(<DefaultComponent />);
 
 		const deleteButton = screen
-			.getByText('Delete Data Source')
+			.getByText(/^delete data source$/i)
 			.closest('button');
 		const confirmationInput = screen.getByTestId('confirmation-input');
 
@@ -113,7 +112,7 @@ describe('DeleteDataSource', () => {
 		render(<DefaultComponent />);
 
 		const deleteButton = screen
-			.getByText('Delete Data Source')
+			.getByText(/^delete data source$/i)
 			.closest('button');
 		const confirmationInput = screen.getByTestId('confirmation-input');
 
@@ -137,7 +136,7 @@ describe('DeleteDataSource', () => {
 		});
 
 		const deleteButton = screen
-			.getByText('Delete Data Source')
+			.getByText(/^delete data source$/i)
 			.closest('button');
 
 		await waitFor(() => expect(deleteButton).not.toBeDisabled());
@@ -153,7 +152,7 @@ describe('DeleteDataSource', () => {
 		expect(actionRequestFn).not.toHaveBeenCalled();
 
 		fireEvent.click(
-			within(dialog).getByText('Delete Data Source', {selector: 'button'})
+			within(dialog).getByText(/^delete data source$/i, {selector: 'button'})
 		);
 
 		expect(actionRequestFn).toHaveBeenCalledTimes(1);

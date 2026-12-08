@@ -43,7 +43,6 @@ import com.liferay.portal.kernel.security.auth.PrincipalThreadLocal;
 import com.liferay.portal.kernel.security.permission.ResourceActions;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.PortletLocalService;
-import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.DelegateProxyFactory;
@@ -1342,6 +1341,13 @@ public class PortletTracker
 		}
 
 		if (companyId != null) {
+			String panelCategoryKey = (String)serviceReference.getProperty(
+				"com.liferay.portlet.panel.category.key");
+
+			if (Validator.isNotNull(panelCategoryKey)) {
+				portletModel.setControlPanelEntryCategory(panelCategoryKey);
+			}
+
 			_portletLocalService.deployRemotePortlet(
 				new long[] {companyId}, portletModel,
 				ArrayUtil.toStringArray(categoryNames), false, false);
@@ -1483,9 +1489,6 @@ public class PortletTracker
 
 	@Reference
 	private ResourceActions _resourceActions;
-
-	@Reference
-	private ResourcePermissionLocalService _resourcePermissionLocalService;
 
 	@Reference
 	private SAXReader _saxReader;

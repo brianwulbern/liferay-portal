@@ -10,7 +10,8 @@
 <%@ taglib uri="http://liferay.com/tld/aui" prefix="aui" %><%@
 taglib uri="http://liferay.com/tld/frontend" prefix="liferay-frontend" %><%@
 taglib uri="http://liferay.com/tld/portlet" prefix="liferay-portlet" %><%@
-taglib uri="http://liferay.com/tld/template" prefix="liferay-template" %>
+taglib uri="http://liferay.com/tld/template" prefix="liferay-template" %><%@
+taglib uri="http://liferay.com/tld/ui" prefix="liferay-ui" %>
 
 <%@ page import="com.liferay.petra.string.StringPool" %><%@
 page import="com.liferay.portal.kernel.language.LanguageUtil" %><%@
@@ -45,6 +46,10 @@ SearchResultsPortletPreferences searchResultsPortletPreferences = new SearchResu
 	<aui:input name="redirect" type="hidden" value="<%= configurationRenderURL %>" />
 
 	<liferay-frontend:edit-form-body>
+		<liferay-ui:error key="<%= SearchResultsPortletPreferences.PREFERENCE_KEY_MAXIMUM_SEARCH_DEPTH %>">
+			<liferay-ui:message arguments="<%= errorException %>" key="the-maximum-search-depth-must-be-less-than-or-equal-to-the-max-result-window-x" />
+		</liferay-ui:error>
+
 		<liferay-frontend:fieldset
 			collapsible="<%= true %>"
 			label="display-settings"
@@ -75,9 +80,14 @@ SearchResultsPortletPreferences searchResultsPortletPreferences = new SearchResu
 
 			<%
 			boolean limitResultCountAccuracyFeatureFlagEnabled = searchResultsPortletDisplayContext.isLimitResultCountAccuracyFeatureFlagEnabled();
+			boolean maximumSearchDepthFeatureFlagEnabled = searchResultsPortletDisplayContext.isMaximumSearchDepthFeatureFlagEnabled();
 
 			String limitResultCountAccuracyHelpMessage = LanguageUtil.format(request, "limit-result-count-accuracy-help", SearchResultsPortletSharedSearchContributor.RESULT_COUNT_ACCURACY_LIMIT, false);
 			String limitResultCountAccuracyInputName = SearchResultsPortletPreferences.PREFERENCE_KEY_LIMIT_RESULT_COUNT_ACCURACY;
+
+			if (maximumSearchDepthFeatureFlagEnabled) {
+				limitResultCountAccuracyHelpMessage = LanguageUtil.get(request, "limit-result-count-accuracy-maximum-search-depth-help");
+			}
 
 			if (limitResultCountAccuracyFeatureFlagEnabled) {
 				limitResultCountAccuracyInputName = PortletPreferencesJspUtil.getInputName(limitResultCountAccuracyInputName);
@@ -88,6 +98,23 @@ SearchResultsPortletPreferences searchResultsPortletPreferences = new SearchResu
 			%>
 
 			<aui:input disabled="<%= !limitResultCountAccuracyFeatureFlagEnabled %>" helpMessage="<%= limitResultCountAccuracyHelpMessage %>" label="limit-result-count-accuracy" name="<%= limitResultCountAccuracyInputName %>" type="checkbox" value="<%= searchResultsPortletDisplayContext.isLimitResultCountAccuracy() %>" />
+
+			<%
+			String maximumSearchDepthHelpMessage = LanguageUtil.get(request, "maximum-search-depth-help");
+			String maximumSearchDepthInputName = SearchResultsPortletPreferences.PREFERENCE_KEY_MAXIMUM_SEARCH_DEPTH;
+
+			if (!maximumSearchDepthFeatureFlagEnabled) {
+				maximumSearchDepthHelpMessage += StringPool.SPACE + LanguageUtil.format(request, "instance-settings-enable-feature-flag-help", LanguageUtil.get(request, "feature.flag.LPD-64988.title"), false);
+			}
+			else {
+				maximumSearchDepthInputName = PortletPreferencesJspUtil.getInputName(maximumSearchDepthInputName);
+			}
+			%>
+
+			<aui:input disabled="<%= !maximumSearchDepthFeatureFlagEnabled %>" helpMessage="<%= maximumSearchDepthHelpMessage %>" label="maximum-search-depth" name="<%= maximumSearchDepthInputName %>" type="number" value="<%= searchResultsPortletDisplayContext.getMaximumSearchDepth() %>">
+				<aui:validator name="digits" />
+				<aui:validator name="min">1</aui:validator>
+			</aui:input>
 
 			<aui:input label="pagination-start-parameter-name" name="<%= PortletPreferencesJspUtil.getInputName(SearchResultsPortletPreferences.PREFERENCE_KEY_PAGINATION_START_PARAMETER_NAME) %>" value="<%= searchResultsPortletPreferences.getPaginationStartParameterName() %>" />
 

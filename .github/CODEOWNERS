@@ -204,7 +204,6 @@ modules/apps/mcp/    @liferay-headless
 modules/apps/mentions/    @liferay-content-management
 modules/apps/message-boards/    @liferay-content-management
 modules/apps/microblogs/    @liferay-content-management
-modules/apps/microsoft-translator/
 modules/apps/mobile-device-rules/
 modules/apps/monitoring/
 modules/apps/my-subscriptions/    @liferay-content-management
@@ -279,7 +278,6 @@ modules/apps/portal/portal-verify-extender    @liferay-database-infra
 modules/apps/portal/portal-verify-test    @liferay-database-infra
 modules/apps/portal/portal-verify-test-util    @liferay-database-infra
 modules/apps/portal/portal-weblogic-support/    @liferay-core-infra
-modules/apps/portal/portal-zip/    @liferay-core-infra
 modules/apps/portal-background-task/    @liferay-core-infra
 modules/apps/portal-cache/    @liferay-core-infra
 modules/apps/portal-configuration/
@@ -357,11 +355,11 @@ modules/apps/shared-dependencies/
 modules/apps/sharing/    @liferay-content-management
 modules/apps/site/    @liferay-site-management
 modules/apps/site/site-cms-site-initializer/    @liferay-content-management
+modules/apps/site/site-cms-site-initializer/src/main/resources/META-INF/resources/js/structure_builder/    @liferay-page-management
+modules/apps/site/site-cms-site-initializer/test/js/structure_builder/    @liferay-page-management
 modules/apps/site/site-cms-site-initializer-api/    @liferay-content-management
 modules/apps/site/site-cms-site-initializer-test/    @liferay-content-management
 modules/apps/site/site-cms-standalone-site-initializer/    @liferay-content-management
-modules/apps/site/site-demo-data-creator-api/
-modules/apps/site/site-demo-data-creator-impl/
 modules/apps/site/site-dsr-analytics-rest-api/    @liferay-commerce
 modules/apps/site/site-dsr-analytics-rest-client/    @liferay-commerce
 modules/apps/site/site-dsr-analytics-rest-impl/    @liferay-commerce
@@ -544,7 +542,6 @@ modules/util/portal-tools-rest-builder-test-client-js/    @liferay-headless
 modules/util/portal-tools-rest-builder-test-impl/    @liferay-headless
 modules/util/portal-tools-rest-builder-test-test/    @liferay-headless
 modules/util/portal-tools-sample-sql-builder/    @liferay-core-infra
-modules/util/portal-tools-schema-manifest-builder/    @liferay-database-infra
 modules/util/portal-tools-service-builder/    @liferay-core-infra
 modules/util/portal-tools-service-builder-spring-sample-api/    @liferay-core-infra
 modules/util/portal-tools-service-builder-spring-sample-service/    @liferay-core-infra
@@ -585,7 +582,10 @@ workspaces/liferay-adyen-workspace/    @liferay-commerce
 workspaces/liferay-commerceaichatbot-workspace/    @liferay-commerce
 workspaces/liferay-commerceminium4-workspace/    @liferay-commerce
 workspaces/liferay-customer-workspace/    @liferay-one
+workspaces/liferay-dev-workspace/    @liferay-web
+workspaces/liferay-dotcom-workspace/    @liferay-web
 workspaces/liferay-hcaptcha-workspace/    @liferay-appsec
+workspaces/liferay-learn-workspace/    @liferay-web
 workspaces/liferay-marketplace-workspace/    @liferay-one
 workspaces/liferay-one-workspace/    @liferay-one
 workspaces/liferay-paypal-workspace/    @liferay-commerce

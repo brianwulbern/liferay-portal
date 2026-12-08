@@ -199,6 +199,11 @@ public class LayoutImpl extends LayoutBaseImpl {
 		return LayoutLocalServiceUtil.fetchDraftLayout(getPlid());
 	}
 
+	@Override
+	public List<Layout> fetchDraftLayouts() {
+		return LayoutLocalServiceUtil.fetchDraftLayouts(getPlid());
+	}
+
 	/**
 	 * Returns all layouts that are direct or indirect children of the current
 	 * layout.
@@ -499,12 +504,15 @@ public class LayoutImpl extends LayoutBaseImpl {
 		for (PortletPreferences portletPreferences : portletPreferencesList) {
 			String portletId = portletPreferences.getPortletId();
 
+			if (!layoutPortletIds.contains(portletId)) {
+				continue;
+			}
+
 			Portlet portlet = PortletLocalServiceUtil.getPortletById(
 				getCompanyId(), portletId);
 
 			if ((portlet == null) || !portlet.isReady() ||
-				portlet.isUndeployedPortlet() || !portlet.isActive() ||
-				!layoutPortletIds.contains(portletId)) {
+				portlet.isUndeployedPortlet() || !portlet.isActive()) {
 
 				continue;
 			}
@@ -1421,7 +1429,9 @@ public class LayoutImpl extends LayoutBaseImpl {
 	 */
 	@Override
 	public boolean isSupportsEmbeddedPortlets() {
-		if (isTypeEmbedded() || isTypePanel() || isTypePortlet()) {
+		if (isTypeEmbedded() || isTypePanel() || isTypePortlet() ||
+			isTypeUtility()) {
+
 			return true;
 		}
 

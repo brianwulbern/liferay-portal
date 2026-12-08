@@ -995,6 +995,10 @@
 			<category name="Styling" />
 			<description name="Checks that `if/else` statement is used instead of `switch` statement." />
 		</check>
+		<check name="JavaSystemBundleContextCheck">
+			<category name="Bug Prevention" />
+			<description name="Finds cases where the bundle's own `BundleContext` should be used (instead of `SystemBundleUtil.getBundleContext()`)." />
+		</check>
 		<check name="JavaSystemEventAnnotationCheck">
 			<category name="Bug Prevention" />
 			<description name="Finds missing method `setDeletionSystemEventStagedModelTypes` in class with annotation @SystemEvent." />
@@ -1103,6 +1107,10 @@
 			<category name="Bug Prevention" />
 			<description name="Validates the values of parameters passed to `_log.*` calls." />
 			<property name="enabled" value="false" />
+		</check>
+		<check name="MVCRenderCommandViewTemplateCheck">
+			<category name="Performance" />
+			<description name="Finds MVC render commands that only map `/` to a constant path that the portlet can declare as `view-template`." />
 		</check>
 		<check name="ResourceBundleCheck">
 			<category name="Bug Prevention" />

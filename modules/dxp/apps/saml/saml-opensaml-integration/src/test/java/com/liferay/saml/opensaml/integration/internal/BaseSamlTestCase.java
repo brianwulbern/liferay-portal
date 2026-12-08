@@ -23,6 +23,7 @@ import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.HashMapDictionary;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.StringUtil;
@@ -50,9 +51,9 @@ import com.liferay.saml.util.PortletPropsKeys;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import java.io.UnsupportedEncodingException;
-
 import java.net.URLDecoder;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -201,13 +202,9 @@ public abstract class BaseSamlTestCase {
 		for (String parameter : parameters) {
 			String[] kvp = StringUtil.split(parameter, StringPool.EQUAL);
 
-			try {
-				String value = URLDecoder.decode(kvp[1], StringPool.UTF8);
+			String value = URLDecoder.decode(kvp[1], StandardCharsets.UTF_8);
 
-				mockHttpServletRequest.setParameter(kvp[0], value);
-			}
-			catch (UnsupportedEncodingException unsupportedEncodingException) {
-			}
+			mockHttpServletRequest.setParameter(kvp[0], value);
 		}
 
 		return mockHttpServletRequest;
@@ -466,6 +463,13 @@ public abstract class BaseSamlTestCase {
 			peerSamlProviderConfiguration
 		);
 
+		Mockito.when(
+			peerSamlProviderConfigurationHelper.
+				getSamlProviderConfigurationProperties()
+		).thenReturn(
+			new HashMapDictionary<>()
+		);
+
 		ReflectionTestUtil.setFieldValue(
 			keyStoreCredentialResolver, "_samlProviderConfigurationHelper",
 			peerSamlProviderConfigurationHelper);
@@ -559,6 +563,13 @@ public abstract class BaseSamlTestCase {
 			samlProviderConfigurationHelper.getSamlProviderConfiguration()
 		).thenReturn(
 			samlProviderConfiguration
+		);
+
+		Mockito.when(
+			samlProviderConfigurationHelper.
+				getSamlProviderConfigurationProperties()
+		).thenReturn(
+			new HashMapDictionary<>()
 		);
 
 		Mockito.when(

@@ -44,6 +44,7 @@ import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.image.ImageToolUtil;
 import com.liferay.portal.kernel.change.tracking.CTCollectionThreadLocal;
+import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
@@ -210,24 +211,24 @@ public class CTCollectionLocalServiceTest {
 				_journalArticleLocalService.getArticlesByResourcePrimKey(
 					journalArticle.getResourcePrimKey());
 
-			Assert.assertEquals(
-				journalArticles.toString(), 3, journalArticles.size());
-
 			Assert.assertEquals(ctJournalArticle2, journalArticles.get(0));
 			Assert.assertEquals(ctJournalArticle1, journalArticles.get(1));
 			Assert.assertEquals(journalArticle, journalArticles.get(2));
+
+			Assert.assertEquals(
+				journalArticles.toString(), 3, journalArticles.size());
 		}
 
 		List<JournalArticle> journalArticles =
 			_journalArticleLocalService.getArticlesByResourcePrimKey(
 				journalArticle.getResourcePrimKey());
 
-		Assert.assertEquals(
-			journalArticles.toString(), 3, journalArticles.size());
-
 		Assert.assertEquals(productionJournalArticle2, journalArticles.get(0));
 		Assert.assertEquals(productionJournalArticle1, journalArticles.get(1));
 		Assert.assertEquals(journalArticle, journalArticles.get(2));
+
+		Assert.assertEquals(
+			journalArticles.toString(), 3, journalArticles.size());
 
 		conflictInfoMap = _ctCollectionLocalService.checkConflicts(
 			_ctCollection1);
@@ -301,23 +302,25 @@ public class CTCollectionLocalServiceTest {
 			List<JournalFolder> journalFolders =
 				_journalFolderLocalService.getFolders(
 					_group.getGroupId(),
-					JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+					JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+					QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+
+			Assert.assertEquals(ctJournalFolder, journalFolders.get(0));
 
 			Assert.assertEquals(
 				journalFolders.toString(), 1, journalFolders.size());
-
-			Assert.assertEquals(ctJournalFolder, journalFolders.get(0));
 		}
 
 		List<JournalFolder> journalFolders =
 			_journalFolderLocalService.getFolders(
 				_group.getGroupId(),
-				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+				QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+
+		Assert.assertEquals(productionJournalFolder, journalFolders.get(0));
 
 		Assert.assertEquals(
 			journalFolders.toString(), 1, journalFolders.size());
-
-		Assert.assertEquals(productionJournalFolder, journalFolders.get(0));
 
 		conflictInfoMap = _ctCollectionLocalService.checkConflicts(
 			_ctCollection1);
@@ -331,8 +334,6 @@ public class CTCollectionLocalServiceTest {
 		Assert.assertTrue(
 			conflictInfoMap.toString(), conflictInfoMap.isEmpty());
 
-		Assert.assertEquals(conflictInfos.toString(), 1, conflictInfos.size());
-
 		ConflictInfo conflictInfo = conflictInfos.get(0);
 
 		Assert.assertFalse(conflictInfo.isResolved());
@@ -342,6 +343,8 @@ public class CTCollectionLocalServiceTest {
 		Assert.assertEquals(
 			ctJournalFolder.getPrimaryKey(),
 			conflictInfo.getSourcePrimaryKey());
+
+		Assert.assertEquals(conflictInfos.toString(), 1, conflictInfos.size());
 	}
 
 	@Test
@@ -741,12 +744,12 @@ public class CTCollectionLocalServiceTest {
 		List<ConflictInfo> conflictInfos = conflictInfoMap.get(
 			_classNameLocalService.getClassNameId(DLFileEntry.class));
 
-		Assert.assertEquals(
-			conflictInfoMap.toString(), 1, conflictInfos.size());
-
 		ConflictInfo conflictInfo = conflictInfos.get(0);
 
 		Assert.assertFalse(conflictInfo.isResolved());
+
+		Assert.assertEquals(
+			conflictInfoMap.toString(), 1, conflictInfos.size());
 
 		_ctCollection2 = _ctCollectionLocalService.addCTCollection(
 			null, TestPropsValues.getCompanyId(), TestPropsValues.getUserId(),
@@ -870,12 +873,12 @@ public class CTCollectionLocalServiceTest {
 		List<AssetTag> assetTags = _assetTagLocalService.getEntryTags(
 			assetEntry.getEntryId());
 
-		Assert.assertEquals(assetTags.toString(), 1, assetTags.size());
-
 		AssetTag assetTag = assetTags.get(0);
 
 		Assert.assertEquals(tagName2, assetTag.getName());
 		Assert.assertEquals(1, assetTag.getAssetCount());
+
+		Assert.assertEquals(assetTags.toString(), 1, assetTags.size());
 
 		Assert.assertEquals(
 			addedLayout,
@@ -915,12 +918,12 @@ public class CTCollectionLocalServiceTest {
 			assetTags = _assetTagLocalService.getEntryTags(
 				assetEntry.getEntryId());
 
-			Assert.assertEquals(assetTags.toString(), 1, assetTags.size());
-
 			assetTag = assetTags.get(0);
 
 			Assert.assertEquals(tagName1, assetTag.getName());
 			Assert.assertEquals(1, assetTag.getAssetCount());
+
+			Assert.assertEquals(assetTags.toString(), 1, assetTags.size());
 		}
 
 		_ctProcessLocalService.addCTProcess(

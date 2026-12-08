@@ -1,23 +1,24 @@
 {
 	"account_id": "your-aws-account-id",
 	"deployment_name": "liferay-aws-test",
+	"gitops": {
+		"repository": {
+			"url": "https://github.com/example/liferay-gitops.git"
+		}
+	},
 	"marketplace": false,
 	"options": {
 		"auto_approve": false,
 		"parallelism": 10,
 		"provider": "aws",
-		"version": "4.0.0"
-	},
-	"platformComponents": {
-		"values": {
-			"gitops": {
-				"repository": {
-					"url": "https://github.com/example/liferay-gitops.git"
-				}
-			}
-		}
+		"version": "5.0.0"
 	},
 	"region": "us-east-1",
+	"setup": {
+		"database": {
+			"engine": "postgresql"
+		}
+	},
 	"terraform": {
 		"platform": {
 			"keda_config": {

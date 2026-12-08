@@ -128,16 +128,46 @@ public class OrphanReferencesDataCleanupUtilTest {
 
 	@Test
 	public void testCleanUpTableWithDeadlockRetry() throws Exception {
-		long companyId = RandomTestUtil.nextLong();
 		AtomicReference<String> deleteSQLAtomicReference =
 			new AtomicReference<>();
+
+		Connection connection = (Connection)ProxyUtil.newProxyInstance(
+			OrphanReferencesDataCleanupUtilTest.class.getClassLoader(),
+			new Class<?>[] {Connection.class},
+			(proxy, method, args) -> {
+				if (Objects.equals(method.getName(), "prepareStatement")) {
+					String sql = (String)args[0];
+
+					if (sql.startsWith("delete") &&
+						deleteSQLAtomicReference.compareAndSet(null, sql)) {
+
+						throw new SQLException(
+							RandomTestUtil.randomString(), "40001");
+					}
+				}
+
+				try {
+					return method.invoke(_connection, args);
+				}
+				catch (InvocationTargetException invocationTargetException) {
+					throw invocationTargetException.getCause();
+				}
+			});
+
+		_testCleanUpTable(
+			logCapture -> Assert.assertNull(deleteSQLAtomicReference.get()),
+			() -> {
+			},
+			connection, null,
+			() -> {
+			},
+			false, null, "companyId", "Portlet", "companyId", "Company");
+
+		long companyId = RandomTestUtil.nextLong();
 
 		_testCleanUpTable(
 			logCapture -> {
 				List<LogEntry> logEntries = logCapture.getLogEntries();
-
-				Assert.assertEquals(
-					logEntries.toString(), 2, logEntries.size());
 
 				LogEntry logEntry = logEntries.get(0);
 
@@ -156,6 +186,9 @@ public class OrphanReferencesDataCleanupUtilTest {
 						1, false, "companyId", "Portlet", "companyId",
 						"Company", companyId),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 2, logEntries.size());
 
 				try (PreparedStatement preparedStatement =
 						_connection.prepareStatement(
@@ -177,31 +210,7 @@ public class OrphanReferencesDataCleanupUtilTest {
 			() -> _db.runSQL(
 				_connection,
 				"delete from Portlet where companyId = " + companyId),
-			(Connection)ProxyUtil.newProxyInstance(
-				OrphanReferencesDataCleanupUtilTest.class.getClassLoader(),
-				new Class<?>[] {Connection.class},
-				(proxy, method, args) -> {
-					if (Objects.equals(method.getName(), "prepareStatement")) {
-						String sql = (String)args[0];
-
-						if (sql.startsWith("delete") &&
-							deleteSQLAtomicReference.compareAndSet(null, sql)) {
-
-							throw new SQLException(
-								RandomTestUtil.randomString(), "40001");
-						}
-					}
-
-					try {
-						return method.invoke(_connection, args);
-					}
-					catch (InvocationTargetException
-								invocationTargetException) {
-
-						throw invocationTargetException.getCause();
-					}
-				}),
-			null,
+			connection, null,
 			() -> _db.runSQL(
 				_connection,
 				StringBundler.concat(
@@ -225,9 +234,6 @@ public class OrphanReferencesDataCleanupUtilTest {
 			logCapture -> {
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
 				LogEntry logEntry = logEntries.get(0);
 
 				Assert.assertEquals(
@@ -235,6 +241,9 @@ public class OrphanReferencesDataCleanupUtilTest {
 						1, false, "portletId", "PortletPreferences",
 						"portletId", "Portlet", userPortletId),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
 			},
 			() -> {
 				_db.runSQL(
@@ -293,9 +302,6 @@ public class OrphanReferencesDataCleanupUtilTest {
 			logCapture -> {
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
 				LogEntry logEntry = logEntries.get(0);
 
 				Assert.assertEquals(
@@ -303,6 +309,9 @@ public class OrphanReferencesDataCleanupUtilTest {
 						2, false, "ownerId", "PortletPreferences", "companyId",
 						"Company", companyId),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
 			},
 			() -> _db.runSQL(
 				_connection,
@@ -350,9 +359,6 @@ public class OrphanReferencesDataCleanupUtilTest {
 			logCapture -> {
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
 				LogEntry logEntry = logEntries.get(0);
 
 				Assert.assertEquals(
@@ -360,6 +366,9 @@ public class OrphanReferencesDataCleanupUtilTest {
 						2, false, "companyId", "Portlet", "companyId",
 						"Company", companyId),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
 			},
 			() -> _db.runSQL(
 				_connection,
@@ -394,9 +403,6 @@ public class OrphanReferencesDataCleanupUtilTest {
 			logCapture -> {
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
 				LogEntry logEntry = logEntries.get(0);
 
 				Assert.assertEquals(
@@ -404,6 +410,9 @@ public class OrphanReferencesDataCleanupUtilTest {
 						2, true, "companyId", "Portlet", "companyId", "Company",
 						companyId),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
 			},
 			() -> _db.runSQL(
 				_connection,
@@ -440,9 +449,6 @@ public class OrphanReferencesDataCleanupUtilTest {
 			logCapture -> {
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
 				LogEntry logEntry = logEntries.get(0);
 
 				Assert.assertEquals(
@@ -450,6 +456,9 @@ public class OrphanReferencesDataCleanupUtilTest {
 						1, false, "companyId", "DLFileEntry", "companyId",
 						"Company", companyId),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
 			},
 			() -> {
 				_db.runSQL(

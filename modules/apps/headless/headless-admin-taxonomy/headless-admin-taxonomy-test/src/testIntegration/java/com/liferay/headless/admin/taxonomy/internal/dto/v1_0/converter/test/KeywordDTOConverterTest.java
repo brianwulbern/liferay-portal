@@ -25,7 +25,6 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.LocaleUtil;
-import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -86,9 +85,6 @@ public class KeywordDTOConverterTest {
 
 		AssetLibrary[] assetLibraries = keyword.getAssetLibraries();
 
-		Assert.assertEquals(
-			Arrays.toString(assetLibraries), 1, assetLibraries.length);
-
 		AssetLibrary assetLibrary = assetLibraries[0];
 
 		Assert.assertEquals(
@@ -96,9 +92,11 @@ public class KeywordDTOConverterTest {
 		Assert.assertEquals(
 			_depotEntryGroup.getExternalReferenceCode(),
 			assetLibrary.getExternalReferenceCode());
+
+		Assert.assertEquals(
+			Arrays.toString(assetLibraries), 1, assetLibraries.length);
 	}
 
-	@FeatureFlag("LPD-99403")
 	@Test
 	public void testToDTOWithProjects() throws Exception {
 		_projectDepotEntry = _addDepotEntry(DepotConstants.TYPE_PROJECT);
@@ -123,8 +121,6 @@ public class KeywordDTOConverterTest {
 
 		Project[] projects = keyword.getProjects();
 
-		Assert.assertEquals(Arrays.toString(projects), 1, projects.length);
-
 		Project project = projects[0];
 
 		Assert.assertEquals(
@@ -132,6 +128,8 @@ public class KeywordDTOConverterTest {
 		Assert.assertEquals(
 			projectDepotEntryGroup.getExternalReferenceCode(),
 			project.getExternalReferenceCode());
+
+		Assert.assertEquals(Arrays.toString(projects), 1, projects.length);
 	}
 
 	private DepotEntry _addDepotEntry(int depotEntryType) throws Exception {

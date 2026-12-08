@@ -25,7 +25,6 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.dao.orm.common.SQLTransformer;
 import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.image.ImageToolUtil;
-import com.liferay.portal.kernel.bean.BeanPropertiesUtil;
 import com.liferay.portal.kernel.change.tracking.CTCollectionPreviewThreadLocal;
 import com.liferay.portal.kernel.cluster.ClusterExecutorUtil;
 import com.liferay.portal.kernel.cluster.ClusterInvokeThreadLocal;
@@ -48,7 +47,8 @@ import com.liferay.portal.kernel.image.ImageBag;
 import com.liferay.portal.kernel.instance.PortalInstancePool;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.language.constants.LanguageConstants;
-import com.liferay.portal.kernel.launch.LaunchPreviewThreadLocal;
+import com.liferay.portal.kernel.launch.LaunchSetMode;
+import com.liferay.portal.kernel.launch.LaunchSetThreadLocal;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.login.AuthLoginGroupSettingsUtil;
@@ -284,6 +284,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -510,6 +511,11 @@ public class PortalImpl implements Portal {
 		// Portal journal article
 
 		_reservedParams.add("p_j_a_id"); // LPS-16418
+
+		// Portal launch set
+
+		_reservedParams.add("p_launch_set_id");
+		_reservedParams.add("p_launch_set_mode");
 
 		// Miscellaneous
 
@@ -804,13 +810,17 @@ public class PortalImpl implements Portal {
 				url, "previewCTIndicator", true);
 		}
 
-		long previewLaunchSetId = LaunchPreviewThreadLocal.getLaunchSetId();
-
-		if (previewLaunchSetId > -1) {
+		if (LaunchSetThreadLocal.isLaunchSetModePreview()) {
 			url = HttpComponentsUtil.setParameter(
 				url, "p_l_mode", Constants.PREVIEW);
 			url = HttpComponentsUtil.setParameter(
-				url, "previewLaunchSetId", previewLaunchSetId);
+				url, "p_launch_set_id", LaunchSetThreadLocal.getLaunchSetId());
+
+			LaunchSetMode launchSetMode =
+				LaunchSetThreadLocal.getLaunchSetMode();
+
+			url = HttpComponentsUtil.setParameter(
+				url, "p_launch_set_mode", launchSetMode.getValue());
 		}
 
 		return url;
@@ -1254,10 +1264,15 @@ public class PortalImpl implements Portal {
 			virtualHostname = portalDomain;
 		}
 
+		Group siteGroup = themeDisplay.getSiteGroup();
+
+		Locale siteGroupDefaultLocale = getSiteDefaultLocale(siteGroup);
+
 		if (Validator.isNull(virtualHostname)) {
 			for (Locale locale : availableLocales) {
 				String i18nPath = _buildI18NPath(
-					locale, themeDisplay.getSiteGroup());
+					LocaleUtil.toLanguageId(locale), locale, siteGroup,
+					siteGroupDefaultLocale);
 
 				alternateURLs.put(
 					locale,
@@ -1289,7 +1304,11 @@ public class PortalImpl implements Portal {
 			}
 		}
 
-		Locale siteDefaultLocale = getSiteDefaultLocale(layout.getGroupId());
+		Locale siteDefaultLocale = siteGroupDefaultLocale;
+
+		if (layout.getGroupId() != themeDisplay.getSiteGroupId()) {
+			siteDefaultLocale = getSiteDefaultLocale(layout.getGroupId());
+		}
 
 		int localePrependFriendlyURLStyle = PrefsPropsUtil.getInteger(
 			themeDisplay.getCompanyId(),
@@ -1308,7 +1327,9 @@ public class PortalImpl implements Portal {
 						locale,
 						StringBundler.concat(
 							canonicalURL,
-							_buildI18NPath(locale, themeDisplay.getSiteGroup()),
+							_buildI18NPath(
+								LocaleUtil.toLanguageId(locale), locale,
+								siteGroup, siteGroupDefaultLocale),
 							StringPool.SLASH));
 				}
 			}
@@ -1322,7 +1343,8 @@ public class PortalImpl implements Portal {
 		String currentURL = canonicalURL.substring(pos);
 
 		String siteDefaultLocaleI18nPath = _buildI18NPath(
-			siteDefaultLocale, layout.getGroup());
+			LocaleUtil.toLanguageId(siteDefaultLocale), siteDefaultLocale,
+			layout.getGroup(), siteDefaultLocale);
 
 		if (currentURL.startsWith(
 				siteDefaultLocaleI18nPath + StringPool.SLASH)) {
@@ -1460,7 +1482,7 @@ public class PortalImpl implements Portal {
 			}
 
 			String i18NPath = _buildI18NPath(
-				languageId, locale, themeDisplay.getSiteGroup());
+				languageId, locale, siteGroup, siteGroupDefaultLocale);
 
 			if (!alternateURLSuffix.startsWith(i18NPath + StringPool.SLASH) &&
 				((localePrependFriendlyURLStyle == 2) ||
@@ -5369,9 +5391,11 @@ public class PortalImpl implements Portal {
 			userName = auditedModel.getUserName();
 		}
 		else {
-			userId = BeanPropertiesUtil.getLongSilent(baseModel, "userId");
-			userName = BeanPropertiesUtil.getStringSilent(
-				baseModel, "userName");
+			Map<String, Object> modelAttributes =
+				baseModel.getModelAttributes();
+
+			userId = GetterUtil.getLong(modelAttributes.get("userId"));
+			userName = GetterUtil.getString(modelAttributes.get("userName"));
 		}
 
 		if (userId == 0) {
@@ -6381,17 +6405,16 @@ public class PortalImpl implements Portal {
 
 	@Override
 	public void updateImageId(
-			BaseModel<?> baseModel, boolean hasImage, byte[] bytes,
-			String fieldName, long maxSize, int maxHeight, int maxWidth)
+			long companyId, long imageId, LongConsumer imageIdConsumer,
+			boolean hasImage, byte[] bytes, long maxSize, int maxHeight,
+			int maxWidth)
 		throws PortalException {
-
-		long imageId = BeanPropertiesUtil.getLong(baseModel, fieldName);
 
 		if (!hasImage) {
 			if (imageId > 0) {
 				ImageLocalServiceUtil.deleteImage(imageId);
 
-				BeanPropertiesUtil.setProperty(baseModel, fieldName, 0);
+				imageIdConsumer.accept(0);
 			}
 
 			return;
@@ -6433,12 +6456,10 @@ public class PortalImpl implements Portal {
 		}
 		else {
 			image = ImageLocalServiceUtil.updateImage(
-				BeanPropertiesUtil.getLong(baseModel, "companyId"),
-				CounterLocalServiceUtil.increment(), bytes);
+				companyId, CounterLocalServiceUtil.increment(), bytes);
 		}
 
-		BeanPropertiesUtil.setProperty(
-			baseModel, fieldName, image.getImageId());
+		imageIdConsumer.accept(image.getImageId());
 	}
 
 	@Override
@@ -7453,20 +7474,21 @@ public class PortalImpl implements Portal {
 	private String _buildI18NPath(Locale locale, Group group) {
 		String languageId = LocaleUtil.toLanguageId(locale);
 
-		return _buildI18NPath(languageId, locale, group);
+		return _buildI18NPath(languageId, locale, group, null);
 	}
 
 	private String _buildI18NPath(
-		String languageId, Locale locale, Group group) {
+		String languageId, Locale locale, Group group,
+		Locale siteDefaultLocale) {
 
 		if (Validator.isNull(languageId)) {
 			return null;
 		}
 
-		Locale siteDefaultLocale = null;
-
 		try {
-			siteDefaultLocale = getSiteDefaultLocale(group);
+			if (siteDefaultLocale == null) {
+				siteDefaultLocale = getSiteDefaultLocale(group);
+			}
 
 			if (!LanguageUtil.isSameLanguage(locale, siteDefaultLocale)) {
 				siteDefaultLocale = LanguageUtil.getLocale(

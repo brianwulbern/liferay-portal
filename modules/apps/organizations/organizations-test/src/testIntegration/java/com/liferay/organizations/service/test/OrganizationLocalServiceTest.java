@@ -60,6 +60,7 @@ import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.LinkedHashMapBuilder;
+import com.liferay.portal.kernel.util.OrderByComparator;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.search.test.rule.SearchTestRule;
@@ -135,20 +136,16 @@ public class OrganizationLocalServiceTest {
 			_organizationLocalService.hasUserOrganization(
 				user.getUserId(), organization.getOrganizationId()));
 
-		BaseModelSearchResult<User> baseModelSearchResult =
-			_userLocalService.searchUsers(
-				user.getCompanyId(), null, WorkflowConstants.STATUS_APPROVED,
-				LinkedHashMapBuilder.<String, Object>put(
-					"usersOrgs", Long.valueOf(organization.getOrganizationId())
-				).build(),
-				QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-				new Sort("userId", false));
-
-		Assert.assertEquals(1, baseModelSearchResult.getLength());
-
-		List<User> users = baseModelSearchResult.getBaseModels();
+		List<User> users = _userLocalService.search(
+			user.getCompanyId(), null, WorkflowConstants.STATUS_APPROVED,
+			LinkedHashMapBuilder.<String, Object>put(
+				"usersOrgs", Long.valueOf(organization.getOrganizationId())
+			).build(),
+			QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+			(OrderByComparator<User>)null);
 
 		Assert.assertEquals(user, users.get(0));
+		Assert.assertEquals(users.toString(), 1, users.size());
 
 		_organizationLocalService.deleteUserOrganizationByEmailAddress(
 			user.getEmailAddress(), organization.getOrganizationId());
@@ -157,14 +154,15 @@ public class OrganizationLocalServiceTest {
 			_organizationLocalService.hasUserOrganization(
 				user.getUserId(), organization.getOrganizationId()));
 
-		baseModelSearchResult = _userLocalService.searchUsers(
+		users = _userLocalService.search(
 			user.getCompanyId(), null, WorkflowConstants.STATUS_APPROVED,
 			LinkedHashMapBuilder.<String, Object>put(
 				"usersOrgs", Long.valueOf(organization.getOrganizationId())
 			).build(),
-			QueryUtil.ALL_POS, QueryUtil.ALL_POS, new Sort("userId", false));
+			QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+			(OrderByComparator<User>)null);
 
-		Assert.assertEquals(0, baseModelSearchResult.getLength());
+		Assert.assertEquals(users.toString(), 0, users.size());
 	}
 
 	@Test
@@ -412,8 +410,9 @@ public class OrganizationLocalServiceTest {
 		List<Organization> organizations =
 			_organizationLocalService.getNoAssetOrganizations();
 
-		Assert.assertEquals(organizations.toString(), 1, organizations.size());
 		Assert.assertEquals(organization2, organizations.get(0));
+
+		Assert.assertEquals(organizations.toString(), 1, organizations.size());
 	}
 
 	@Test
@@ -580,14 +579,14 @@ public class OrganizationLocalServiceTest {
 		List<Organization> actualOrganizations =
 			baseModelSearchResult.getBaseModels();
 
-		Assert.assertEquals(
-			actualOrganizations.toString(), expectedOrganizations.size(),
-			actualOrganizations.size());
-
 		for (int i = 0; i < expectedOrganizations.size(); i++) {
 			Assert.assertEquals(
 				expectedOrganizations.get(i), actualOrganizations.get(i));
 		}
+
+		Assert.assertEquals(
+			actualOrganizations.toString(), expectedOrganizations.size(),
+			actualOrganizations.size());
 	}
 
 	private void _assertSearchUser(

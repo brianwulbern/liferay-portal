@@ -2,7 +2,7 @@ import * as data from 'test/data';
 import mockStore from 'test/mock-store';
 import React from 'react';
 import SegmentEditor, {validateSegmentEditor} from '../index';
-import {BrowserRouter} from 'react-router-dom';
+import {WorkspacePage} from 'test/mock-page-context';
 import {
 	cleanup,
 	fireEvent,
@@ -16,7 +16,7 @@ import {HTML5Backend} from 'react-dnd-html5-backend';
 import {Provider} from 'react-redux';
 import {Segment} from 'shared/util/records';
 import {SegmentStates} from 'shared/util/constants';
-import {useBlocker} from 'react-router-dom';
+import {useUnsavedChangesPrompt} from 'shared/hooks/useUnsavedChangesPrompt';
 
 jest.mock('segment/segment-editor/dynamic/criteria-sidebar/index');
 
@@ -24,26 +24,18 @@ jest.mock('uuid', () => ({
 	v4: () => '00000000-0000-0000-0000-000000000000'
 }));
 
-jest.unmock('react-dom');
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useBlocker: jest.fn(() => ({state: 'unblocked'})),
+jest.mock('shared/hooks/useUnsavedChangesPrompt', () => ({
+	useUnsavedChangesPrompt: jest.fn()
 }));
 
 /**
- * Runs the guard the editor handed to `useBlocker` on its latest render,
- * answering whether the editor would stop the user from navigating away.
+ * Answers whether the editor asked, on its latest render, to warn the user
+ * before leaving the page.
  */
 function blocksNavigation() {
-	const {calls} = useBlocker.mock;
+	const {calls} = useUnsavedChangesPrompt.mock;
 
-	const shouldBlock = calls[calls.length - 1][0];
-
-	return shouldBlock({
-		currentLocation: {pathname: '/segments/create'},
-		nextLocation: {pathname: '/event-analysis'}
-	});
+	return calls[calls.length - 1][0];
 }
 
 describe('SegmentEditor', () => {
@@ -61,13 +53,13 @@ describe('SegmentEditor', () => {
 	});
 
 	beforeEach(() => {
-		useBlocker.mockClear();
+		useUnsavedChangesPrompt.mockClear();
 	});
 
 	it('should render', () => {
 		const {container} = render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -75,7 +67,7 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -85,7 +77,7 @@ describe('SegmentEditor', () => {
 	it('should render with error message', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -101,17 +93,17 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
-		expect(screen.getByText('Error:')).not.toBeNull();
+		expect(screen.getByText(/^error:$/i)).not.toBeNull();
 	});
 
 	it('renders the membership section above the segment conditions', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -119,7 +111,7 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -136,7 +128,7 @@ describe('SegmentEditor', () => {
 	it('places the segment content in the BaseEditPage main content region', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -144,22 +136,21 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
 		const main = screen
-			.getByRole('heading', {level: 2, name: 'Segment Conditions'})
+			.getByRole('heading', {level: 2, name: /^segment conditions$/i})
 			.closest('.base-edit-page-main');
 
 		expect(main).toContainElement(screen.getByLabelText(/segment erc/i));
-		expect(main.parentElement).toHaveClass('criteria-builder-section-main');
 	});
 
 	it('renders the realtime segment with the sequential toggle in the conditions heading', () => {
 		const {container} = render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -167,23 +158,23 @@ describe('SegmentEditor', () => {
 							type='REAL_TIME'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
 		const toggle = screen.getByRole('switch', {
-			name: 'Enable Sequential Criteria'
+			name: /^enable sequential criteria$/i
 		});
 
 		expect(toggle.closest('.canvas-header')).toBeTruthy();
 		expect(toggle).not.toBeChecked();
-		expect(screen.queryByText('Order')).not.toBeInTheDocument();
+		expect(screen.queryByText(/^order$/i)).not.toBeInTheDocument();
 
-		expect(screen.getByText('Segment Conditions')).toBeInTheDocument();
-		expect(screen.getByText('No Conditions Yet')).toBeInTheDocument();
+		expect(screen.getByText(/^segment conditions$/i)).toBeInTheDocument();
+		expect(screen.getByText(/^no conditions yet$/i)).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'To create a new segment, drag items from the Conditions Library and drop them here.'
+				/^to create a new segment, drag items from the conditions library and drop them here\.$/i
 			)
 		).toBeInTheDocument();
 
@@ -195,7 +186,7 @@ describe('SegmentEditor', () => {
 	it('enables the sequential toggle on a realtime segment', async () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -203,27 +194,27 @@ describe('SegmentEditor', () => {
 							type='REAL_TIME'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
 		fireEvent.click(
-			screen.getByRole('switch', {name: 'Enable Sequential Criteria'})
+			screen.getByRole('switch', {name: /^enable sequential criteria$/i})
 		);
 
 		await waitFor(() => {
 			expect(
-				screen.getByRole('switch', {name: 'Enable Sequential Criteria'})
+				screen.getByRole('switch', {name: /^enable sequential criteria$/i})
 			).toBeChecked();
 		});
 
-		expect(screen.getByText('No Conditions Yet')).toBeInTheDocument();
+		expect(screen.getByText(/^no conditions yet$/i)).toBeInTheDocument();
 	});
 
 	it('explains the sequential order in a popover next to the toggle', () => {
 		const {container} = render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -231,29 +222,29 @@ describe('SegmentEditor', () => {
 							type='REAL_TIME'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
 		const popover = screen
 			.getByText(
-				'When this is enabled, the second event must come after the first event, with any number of events in between. When this is disabled, events can be completed in any order.'
+				/^when this is enabled, the second event must come after the first event, with any number of events in between\. when this is disabled, events can be completed in any order\.$/i
 			)
 			.closest('.popover');
 
-		expect(popover).toHaveClass('hide');
+		expect(popover).not.toBeVisible();
 
 		fireEvent.mouseOver(
 			container.querySelector('.canvas-header .info-popover-root')
 		);
 
-		expect(popover).not.toHaveClass('hide');
+		expect(popover).toBeVisible();
 	});
 
 	it('does not render the sequential toggle on a batch segment', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -261,20 +252,20 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
-		expect(screen.getByText('Segment Conditions')).toBeInTheDocument();
+		expect(screen.getByText(/^segment conditions$/i)).toBeInTheDocument();
 		expect(
-			screen.queryByRole('switch', {name: 'Enable Sequential Criteria'})
+			screen.queryByRole('switch', {name: /^enable sequential criteria$/i})
 		).not.toBeInTheDocument();
 	});
 
 	it('shows the Segment ERC popover with the description and the slug rule', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -282,7 +273,7 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -294,13 +285,13 @@ describe('SegmentEditor', () => {
 
 		expect(
 			screen.getByText(
-				'Unique key for referencing the segment definition.'
+				/^unique key for referencing the segment definition\.$/i
 			)
 		).toBeInTheDocument();
 
 		expect(
 			screen.getByText(
-				'ERC must contain only lowercase letters, numbers, hyphens, and underscores.'
+				/^erc must contain only lowercase letters, numbers, hyphens, and underscores\.$/i
 			)
 		).toBeInTheDocument();
 	});
@@ -313,7 +304,7 @@ describe('SegmentEditor', () => {
 	it('should let the user leave an untouched creation form', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -321,7 +312,7 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -331,7 +322,7 @@ describe('SegmentEditor', () => {
 	it('should warn before leaving once the segment name changes', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -339,11 +330,11 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
-		fireEvent.change(screen.getByPlaceholderText('New Segment'), {
+		fireEvent.change(screen.getByPlaceholderText(/^new segment$/i), {
 			target: {value: 'Engaged Accounts'}
 		});
 
@@ -353,7 +344,7 @@ describe('SegmentEditor', () => {
 	it('should let the user leave an untouched edit form', () => {
 		render(
 			<Provider store={mockStore()}>
-				<BrowserRouter>
+				<WorkspacePage>
 					<DndProvider backend={HTML5Backend}>
 						<SegmentEditor
 							channelId='321'
@@ -368,7 +359,7 @@ describe('SegmentEditor', () => {
 							type='BATCH'
 						/>
 					</DndProvider>
-				</BrowserRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 

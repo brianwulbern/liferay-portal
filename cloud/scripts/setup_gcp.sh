@@ -24,6 +24,10 @@ function main {
 
 	configuration_json_file=$(resolve_config_json "${1}")
 
+	TF_VAR_database_engine=$(get_database_engine "${configuration_json_file}")
+
+	export TF_VAR_database_engine
+
 	prepare_terraform_stacks "gcp" "gke" "${configuration_json_file}"
 
 	log_in "${configuration_json_file}"
@@ -42,6 +46,10 @@ function _configure_gcs_bucket {
 	local region="${3}"
 
 	local key_name="tfstate-${bucket_name}"
+
+	log_tfstate_setup "Enabling the Cloud KMS API."
+
+	gcloud services enable cloudkms.googleapis.com --project "${project_id}"
 
 	if ! gcloud kms keyrings describe \
 		"${key_name}" \
